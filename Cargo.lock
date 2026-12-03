@@ -240,6 +240,7 @@ dependencies = [
 name = "kyberpunk-scan"
 version = "0.1.0"
 dependencies = [
+ "data-encoding",
  "rustls",
  "serde_json",
  "tree-sitter",

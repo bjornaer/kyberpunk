@@ -15,12 +15,8 @@ const DER_EXT: &[&str] = &["der", "cer", "crt", "key", "p8", "pk8"];
 pub fn scan(path: &Path, data: &[u8]) -> Vec<Finding> {
     let mut out = Vec::new();
     if data.windows(11).any(|w| w == b"-----BEGIN ") {
-        for pem in Pem::iter_from_buffer(data).flatten() {
-            out.extend(object(
-                &path.display().to_string(),
-                &pem.label,
-                &pem.contents,
-            ));
+        for (label, der) in pem_blocks(data) {
+            out.extend(object(&path.display().to_string(), &label, &der));
         }
     } else if path
         .extension()
@@ -28,6 +24,41 @@ pub fn scan(path: &Path, data: &[u8]) -> Vec<Finding> {
         .is_some_and(|e| DER_EXT.contains(&e.to_ascii_lowercase().as_str()))
     {
         out.extend(object(&path.display().to_string(), "", data));
+    }
+    out
+}
+
+/// Lenient PEM: tolerates indentation, quotes, `\\n` escapes, string
+/// concatenation and RFC 1421 headers, as found when keys live in source code.
+fn pem_blocks(data: &[u8]) -> Vec<(String, Vec<u8>)> {
+    let text = String::from_utf8_lossy(data).replace("\\n", "\n");
+    let mut out = Vec::new();
+    let mut rest = text.as_str();
+    while let Some(i) = rest.find("-----BEGIN ") {
+        rest = &rest[i + 11..];
+        let Some(j) = rest.find("-----") else { break };
+        let label = rest[..j].to_owned();
+        rest = &rest[j + 5..];
+        let end = format!("-----END {label}-----");
+        let Some(k) = rest.find(&end) else { continue };
+        // ponytail: longest base64 run per line (>= 4 chars) drops quotes,
+        // `+` concatenation and prefixes; a line holding two runs would break.
+        let b64: String = rest[..k]
+            .lines()
+            .filter(|l| !l.contains(':'))
+            .filter_map(|l| {
+                l.split(|c: char| !(c.is_ascii_alphanumeric() || "+/=".contains(c)))
+                    .max_by_key(|r| r.len())
+                    .filter(|r| r.len() >= 4)
+            })
+            .collect();
+        rest = &rest[k + end.len()..];
+        out.push((
+            label,
+            data_encoding::BASE64
+                .decode(b64.as_bytes())
+                .unwrap_or_default(),
+        ));
     }
     out
 }
@@ -60,13 +91,35 @@ pub fn object(location: &str, label: &str, der: &[u8]) -> Option<Finding> {
     {
         return Some(f("public-key", spki(&key), String::new()));
     }
+    if label == "RSA PUBLIC KEY" {
+        let mut w = Walk::default();
+        if let Ok((_, obj)) = parse_der(der) {
+            w.visit(&obj);
+        }
+        return Some(f(
+            "public-key",
+            classify(RSA, None, Some(w.max_int_bits)),
+            String::new(),
+        ));
+    }
     if label.contains("PRIVATE KEY") || label.is_empty() {
-        let (_, obj) = parse_der(der).ok()?;
+        // Encrypted or unparsable body: the label still names the algorithm.
+        let Ok((_, obj)) = parse_der(der) else {
+            let alg = match label {
+                "RSA PRIVATE KEY" => classify(RSA, None, None),
+                "EC PRIVATE KEY" => classify(EC, None, None),
+                "DSA PRIVATE KEY" => classify(DSA, None, None),
+                "ENCRYPTED PRIVATE KEY" => ("encrypted PKCS#8 (algorithm hidden)".into(), true),
+                _ => return None,
+            };
+            return Some(f("private-key", alg, "body not parsed (encrypted?)".into()));
+        };
         let mut w = Walk::default();
         w.visit(&obj);
         let alg = match label {
             "RSA PRIVATE KEY" => classify(RSA, None, Some(w.max_int_bits)),
             "EC PRIVATE KEY" => classify(EC, w.oids.first().map(String::as_str), None),
+            "DSA PRIVATE KEY" => classify(DSA, None, None),
             _ => {
                 let alg = w.oids.first()?;
                 let bits = (alg == RSA).then_some(w.max_int_bits);
@@ -96,6 +149,7 @@ fn name(oid: &x509_parser::der_parser::oid::Oid) -> String {
 
 const RSA: &str = "1.2.840.113549.1.1.1";
 const EC: &str = "1.2.840.10045.2.1";
+const DSA: &str = "1.2.840.10040.4.1";
 
 /// Maps an algorithm OID (plus curve / size) to a display name and whether a
 /// quantum computer breaks it.
@@ -109,13 +163,16 @@ fn classify(alg: &str, curve: Option<&str>, bits: Option<usize>) -> (String, boo
         None => "unknown curve".into(),
     };
     match alg {
-        RSA => (format!("RSA-{}", bits.unwrap_or(0)), true),
+        RSA => match bits {
+            Some(b) if b > 0 => (format!("RSA-{b}"), true),
+            _ => ("RSA".into(), true),
+        },
         EC => (format!("EC {}", curve_name(curve)), true),
         "1.3.101.112" => ("Ed25519".into(), true),
         "1.3.101.113" => ("Ed448".into(), true),
         "1.3.101.110" => ("X25519".into(), true),
         "1.3.101.111" => ("X448".into(), true),
-        "1.2.840.10040.4.1" => ("DSA".into(), true),
+        DSA => ("DSA".into(), true),
         "1.2.840.113549.1.3.1" | "1.2.840.10046.2.1" => ("DH".into(), true),
         "2.16.840.1.101.3.4.3.17" => ("ML-DSA-44".into(), false),
         "2.16.840.1.101.3.4.3.18" => ("ML-DSA-65".into(), false),
@@ -179,5 +236,45 @@ impl Walk {
         if let Ok(([], o)) = parse_der(d) {
             self.visit(&o);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const KEY: &str = include_str!("../tests/fixtures/keys/p256.pub.pem");
+
+    #[test]
+    fn pem_in_source_strings() {
+        let body: Vec<&str> = KEY.lines().filter(|l| !l.starts_with("-----")).collect();
+        let indented = format!(
+            "x = '''\n    -----BEGIN PUBLIC KEY-----\n    {}\n    -----END PUBLIC KEY-----'''",
+            body.join("\n    ")
+        );
+        let escaped = format!(
+            "{{\"k\": \"-----BEGIN PUBLIC KEY-----\\n{}\\n-----END PUBLIC KEY-----\\n\"}}",
+            body.join("\\n")
+        );
+        let go = format!(
+            "k := \"-----BEGIN PUBLIC KEY-----\\n\" +\n{}\"-----END PUBLIC KEY-----\"",
+            body.iter()
+                .map(|l| format!("\t\"{l}\\n\" +\n"))
+                .collect::<String>()
+        );
+        for src in [indented, escaped, go] {
+            let f = scan(Path::new("x.py"), src.as_bytes());
+            assert_eq!(f.len(), 1, "{src}");
+            assert_eq!(f[0].algorithm, "EC P-256", "{src}");
+        }
+    }
+
+    #[test]
+    fn encrypted_and_legacy_labels() {
+        let enc = "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n\nAAAA\n-----END RSA PRIVATE KEY-----\n";
+        assert_eq!(scan(Path::new("k"), enc.as_bytes())[0].algorithm, "RSA");
+        let dsa = enc.replace("RSA", "DSA");
+        assert_eq!(scan(Path::new("k"), dsa.as_bytes())[0].algorithm, "DSA");
+        assert!(scan(Path::new("k"), b"key = '-----BEGIN PUBLIC KEY-----'").is_empty());
     }
 }
