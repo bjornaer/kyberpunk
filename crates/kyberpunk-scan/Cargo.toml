@@ -6,6 +6,7 @@ license = "Apache-2.0"
 description = "Offline scanner for quantum-vulnerable public-key crypto (pre-audit)"
 
 [dependencies]
+rustls = "0.23.48"
 serde_json = "1.0.154"
 tree-sitter = "0.27.2"
 tree-sitter-go = "0.25.0"
@@ -15,3 +16,6 @@ x509-parser = "0.18.1"
 [[bin]]
 name = "kyberpunk"
 path = "src/main.rs"
+
+[dev-dependencies]
+rustls = "0.23.48"

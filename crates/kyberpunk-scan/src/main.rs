@@ -4,6 +4,7 @@
 mod cbom;
 mod files;
 mod source;
+mod tls;
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -22,34 +23,44 @@ pub struct Finding {
 const SKIP_DIRS: &[&str] = &[".git", "target", "node_modules", ".venv", "venv", "vendor"];
 const MAX_FILE: u64 = 4 << 20;
 
-const USAGE: &str = "usage: kyberpunk scan [--cbom FILE] PATH...";
+const USAGE: &str = "usage: kyberpunk scan [--cbom FILE] [--tls HOST[:PORT]]... [PATH]...";
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let Some(("scan", mut rest)) = args.split_first().map(|(c, r)| (c.as_str(), r)) else {
+    let mut args = std::env::args().skip(1);
+    if args.next().as_deref() != Some("scan") {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
-    };
-    let mut cbom_out = None;
-    if let [flag, file, tail @ ..] = rest
-        && flag == "--cbom"
-    {
-        cbom_out = Some(file);
-        rest = tail;
     }
-    let paths = rest;
-    if paths.is_empty() || paths.iter().any(|p| p.starts_with("--")) {
+    let (mut cbom_out, mut hosts, mut paths) = (None, Vec::new(), Vec::new());
+    while let Some(a) = args.next() {
+        match (
+            a.as_str(),
+            a.starts_with("--").then(|| args.next()).flatten(),
+        ) {
+            ("--cbom", Some(v)) => cbom_out = Some(v),
+            ("--tls", Some(v)) => hosts.push(v),
+            (_, None) if !a.starts_with("--") => paths.push(a),
+            _ => {
+                eprintln!("{USAGE}");
+                return ExitCode::from(2);
+            }
+        }
+    }
+    if paths.is_empty() && hosts.is_empty() {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     }
     let mut findings = Vec::new();
-    for p in paths {
+    for p in &paths {
         walk(Path::new(p), &mut findings);
+    }
+    for h in &hosts {
+        findings.extend(tls::probe(h));
     }
     summary(&findings);
     if let Some(file) = cbom_out {
         let json = serde_json::to_string_pretty(&cbom::render(&findings)).expect("json");
-        if let Err(e) = std::fs::write(file, json + "\n") {
+        if let Err(e) = std::fs::write(&file, json + "\n") {
             eprintln!("error: writing {file}: {e}");
             return ExitCode::FAILURE;
         }

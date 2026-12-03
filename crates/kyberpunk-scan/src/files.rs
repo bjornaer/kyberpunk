@@ -16,7 +16,11 @@ pub fn scan(path: &Path, data: &[u8]) -> Vec<Finding> {
     let mut out = Vec::new();
     if data.windows(11).any(|w| w == b"-----BEGIN ") {
         for pem in Pem::iter_from_buffer(data).flatten() {
-            out.extend(object(&path.display().to_string(), &pem.label, &pem.contents));
+            out.extend(object(
+                &path.display().to_string(),
+                &pem.label,
+                &pem.contents,
+            ));
         }
     } else if path
         .extension()
