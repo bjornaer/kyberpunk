@@ -1,10 +1,8 @@
 # Publishes kyberpunk to crates.io, PyPI and/or npm. Manual only.
 #
 # One-time setup (repo owner):
-#   crates.io: create an API token scoped to "publish-new" + "publish-update"
-#              for crate `kyberpunk`; save it as repo secret CARGO_REGISTRY_TOKEN.
-#              After the first publish, switch to crates.io trusted publishing
-#              and delete the token.
+#   crates.io: trusted publisher for crate `kyberpunk`: repo bjornaer/kyberpunk,
+#              workflow publish.yml, environment crates-io. No token needed.
 #   PyPI:      add a pending trusted publisher for project `kyberpunk`:
 #              owner bjornaer, repo kyberpunk, workflow publish.yml,
 #              environment pypi. No token needed.
@@ -38,14 +36,20 @@ jobs:
     if: inputs.target == 'crates-io' || inputs.target == 'all'
     runs-on: ubuntu-24.04
     environment: ${{ inputs.dry_run && 'dry-run' || 'crates-io' }}
+    permissions:
+      contents: read
+      id-token: write # crates.io trusted publishing (OIDC)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: cargo test -p kyberpunk --locked
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        if: ${{ !inputs.dry_run }}
+        id: auth
       - name: cargo publish
         env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: cargo publish -p kyberpunk --locked ${{ inputs.dry_run && '--dry-run' || '' }}
 
   pypi-build:
