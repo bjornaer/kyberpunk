@@ -1,8 +1,10 @@
 [package]
 name = "kyberpunk"
-version = "0.1.0"
+version = "0.0.1"
 edition = "2024"
 license = "Apache-2.0"
+repository = "https://github.com/bjornaer/kyberpunk"
+readme = "README.md"
 description = "Hybrid post-quantum seal/open and sign/verify over vetted backends (pre-audit)"
 
 [dependencies]
