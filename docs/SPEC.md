@@ -79,6 +79,7 @@ The MVP proves the full loop on a narrow slice: a developer scans a Python or Go
   - `sig`: `generate_keypair`, `sign`, `verify`. Ed25519 + ML-DSA-65 composite; replaces RSA-PSS, ECDSA, Ed25519.
   - Versioned, self-describing key and ciphertext formats.
   - Backend: `aws-lc-rs` only in the MVP.
+  - Standard wire compatibility (added 3 Dec 2026): v1 formats are our own (X-Wing combiner with our label; composite signature without the LAMPS message construction) because aws-lc-rs 1.19 has no seeded ML-KEM keygen and no ML-DSA context string. Before v0.1, check whether a pinned aws-lc-rs release closes either gap; if so, ship byte-compatible X-Wing and LAMPS composite as format v2. If not, v0.1 ships v1 labelled experimental and the gap moves to Milestone 4.
 - **Docs.** A migration guide with three before/after recipes: RSA-OAEP to `kem.seal`, ECDSA to `sig.sign`, enabling hybrid TLS in a Go server.
 
 **Out of MVP scope:** other languages, CI integration, policy engine, auto-fixes, X.509 issuance, FIPS validation.
@@ -86,7 +87,7 @@ The MVP proves the full loop on a narrow slice: a developer scans a Python or Go
 **Acceptance criteria**
 
 - [ ] Scanner finds every seeded RSA/ECC use in a test corpus of at least 20 real open-source Python and Go repos, with every miss and false positive logged.
-- [ ] Library passes NIST ML-KEM and ML-DSA known-answer tests and interoperates with OpenSSL 3.5 for the PQ components.
+- [ ] Library passes NIST ML-KEM and ML-DSA known-answer tests and interoperates with OpenSSL 3.5 for the PQ components. Because our API never takes caller randomness, KATs run against the pinned backend (AWS-LC's own KAT suite, run in our CI), and our composition layer gets its own published test vectors: fixed keys and ciphertexts that must decrypt/verify across releases.
 - [ ] Fuzzing of every parser runs in CI with no open crashes.
 - [ ] An outside developer completes a recipe from the guide unaided in under 60 minutes (3 test users).
 - [ ] Tagged v0.1 release, signed, with SBOM and `SECURITY.md`, clearly labelled pre-audit.
@@ -99,7 +100,7 @@ Each milestone widens one axis: reach, judgement, trust, then infrastructure. Or
 | --- | --- | --- | --- |
 | 2. Reach | More languages, CI | Scanner for Java, JavaScript/TypeScript, C/C++, Rust; bindings for Go, Java (JCA provider), Node; SARIF output; GitHub Action and GitLab template that fail a build on new RSA/ECC | Scanner precision and recall measured per language on a public corpus; JCA provider usable through standard `Cipher` / `Signature` names; 5 external projects running it in CI |
 | 3. Judge | Policy and prioritisation | Policy profiles (NIST IR 8547, CNSA 2.0, BSI, custom YAML); risk scoring by data lifetime and exposure (harvest-now-decrypt-later first); codemods that rewrite common patterns to the library; size-impact warnings (keys, signatures, certificate chains, MTU) | Every finding carries a deadline and a fix; codemods proven on the corpus without breaking tests; a security lead can export a status report for one org |
-| 4. Trust | Assurance | External audit of library and scanner; continuous fuzzing in OSS-Fuzz; timing-leak checks in CI; optional OpenSSL 3.5 and mlkem-native backends; FIPS mode that only calls a FIPS 140-3 validated backend; v1.0 API freeze | Audit findings fixed and report published; no known critical issues; semver 1.0 released |
+| 4. Trust | Assurance | External audit of library and scanner; continuous fuzzing in OSS-Fuzz; timing-leak checks in CI; optional OpenSSL 3.5 and mlkem-native backends; FIPS mode that only calls a FIPS 140-3 validated backend; byte-compatible X-Wing and LAMPS composite formats (if not done in M1), with v1 readers kept for old data; v1.0 API freeze | Audit findings fixed and report published; no known critical issues; semver 1.0 released |
 | 5. Infrastructure | Beyond application code | Checks and fixes for OpenSSL, nginx, HAProxy, OpenSSH, Kubernetes ingress and cert-manager; cloud KMS and HSM (PKCS#11) inventory; hybrid / composite X.509 tooling for private CAs; passive network scan from packet captures; progress dashboard | One reference org migrated end to end, with before/after CBOM showing the reduction |
 
 ## Long-term roadmap
