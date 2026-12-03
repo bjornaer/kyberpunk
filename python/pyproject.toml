@@ -1,15 +1,21 @@
 [build-system]
-requires = ["hatchling==1.27.0"]
-build-backend = "hatchling.build"
+requires = ["maturin==1.16.0"]
+build-backend = "maturin"
 
 [project]
 name = "kyberpunk"
 version = "0.0.1"
-description = "Hybrid post-quantum crypto toolkit (pre-audit, early development)"
+description = "Hybrid post-quantum seal/open and sign/verify on AWS-LC (pre-audit)"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.9"
-classifiers = ["Development Status :: 1 - Planning"]
+classifiers = ["Development Status :: 2 - Pre-Alpha"]
 
 [project.urls]
 Repository = "https://github.com/bjornaer/kyberpunk"
+
+[tool.maturin]
+manifest-path = "../crates/kyberpunk-py/Cargo.toml"
+module-name = "kyberpunk._native"
+python-source = "."
+python-packages = ["kyberpunk"]
