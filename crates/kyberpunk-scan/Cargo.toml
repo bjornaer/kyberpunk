@@ -1,0 +1,14 @@
+[package]
+name = "kyberpunk-scan"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Offline scanner for quantum-vulnerable public-key crypto (pre-audit)"
+
+[dependencies]
+serde_json = "1.0.154"
+x509-parser = "0.18.1"
+
+[[bin]]
+name = "kyberpunk"
+path = "src/main.rs"

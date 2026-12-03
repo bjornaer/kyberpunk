@@ -1,0 +1,88 @@
+//! `kyberpunk scan`: offline inventory of quantum-vulnerable public-key crypto.
+//! Never touches the network except for an explicit endpoint probe.
+
+mod files;
+
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+pub struct Finding {
+    pub path: PathBuf,
+    pub line: Option<usize>,
+    /// certificate | private-key | public-key | code | endpoint
+    pub kind: &'static str,
+    pub algorithm: String,
+    pub vulnerable: bool,
+    pub detail: String,
+}
+
+const SKIP_DIRS: &[&str] = &[".git", "target", "node_modules", ".venv", "venv", "vendor"];
+const MAX_FILE: u64 = 4 << 20;
+
+const USAGE: &str = "usage: kyberpunk scan PATH...";
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let Some(("scan", paths)) = args.split_first().map(|(c, r)| (c.as_str(), r)) else {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
+    };
+    if paths.is_empty() {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
+    }
+    let mut findings = Vec::new();
+    for p in paths {
+        walk(Path::new(p), &mut findings);
+    }
+    summary(&findings);
+    ExitCode::SUCCESS
+}
+
+fn walk(path: &Path, out: &mut Vec<Finding>) {
+    let Ok(meta) = std::fs::symlink_metadata(path) else {
+        eprintln!("warning: cannot read {}", path.display());
+        return;
+    };
+    if meta.is_dir() {
+        if path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| SKIP_DIRS.contains(&n))
+        {
+            return;
+        }
+        let Ok(rd) = std::fs::read_dir(path) else {
+            return;
+        };
+        let mut entries: Vec<_> = rd.flatten().map(|e| e.path()).collect();
+        entries.sort();
+        entries.iter().for_each(|e| walk(e, out));
+    } else if meta.is_file()
+        && meta.len() <= MAX_FILE
+        && let Ok(data) = std::fs::read(path)
+    {
+        out.extend(files::scan(path, &data));
+    }
+}
+
+fn summary(findings: &[Finding]) {
+    for f in findings {
+        let loc = match f.line {
+            Some(l) => format!("{}:{l}", f.path.display()),
+            None => f.path.display().to_string(),
+        };
+        let mark = if f.vulnerable { "VULNERABLE" } else { "ok" };
+        let detail = if f.detail.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", f.detail)
+        };
+        println!("{mark:10} {:11} {:24} {loc}{detail}", f.kind, f.algorithm);
+    }
+    let n = findings.iter().filter(|f| f.vulnerable).count();
+    println!(
+        "\n{n} quantum-vulnerable of {} crypto assets found",
+        findings.len()
+    );
+}
