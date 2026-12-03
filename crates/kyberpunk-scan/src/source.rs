@@ -214,6 +214,9 @@ impl Scan<'_> {
                 {
                     self.out
                         .push(finding(self.path, line, alg, format!("call {callee}")));
+                } else if let Some(alg) = self.key_method(&callee) {
+                    let d = format!("key method {callee} (heuristic)");
+                    self.out.push(finding(self.path, line, alg, d));
                 }
             }
             "composite_literal" => {
@@ -236,6 +239,36 @@ impl Scan<'_> {
             _ => {}
         }
         children(n).for_each(|c| self.uses(c));
+    }
+
+    /// `<something named *key*>.sign(...)` etc. in a file that imports a
+    /// vulnerable module.
+    /// ponytail: name heuristic, no type inference; misses `rk.encrypt`,
+    /// `signer.Sign` and flags PQ keys that happen to share the file.
+    fn key_method(&self, callee: &str) -> Option<&'static str> {
+        const METHODS: &[&str] = &[
+            "sign", "verify", "encrypt", "decrypt", "exchange", "Sign", "SignASN1", "Decrypt",
+            "ECDH",
+        ];
+        let (recv, method) = callee.rsplit_once('.')?;
+        // Plain `a.b.key` receivers only: a chained call's text holds its
+        // arguments, which may mention "key" (`builder.add(key_usage).sign`).
+        if !recv
+            .chars()
+            .all(|c| c.is_alphanumeric() || c == '_' || c == '.')
+        {
+            return None;
+        }
+        let last = recv.rsplit('.').next()?;
+        if !METHODS.contains(&method) || !last.to_ascii_lowercase().contains("key") {
+            return None;
+        }
+        let first = self.binds.first()?.alg;
+        Some(if self.binds.iter().all(|b| b.alg == first) {
+            first
+        } else {
+            "RSA/ECC"
+        })
     }
 
     /// Algorithm of `name.member...` if `name` is bound to a vulnerable module.

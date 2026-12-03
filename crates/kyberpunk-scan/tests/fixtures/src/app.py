@@ -21,3 +21,7 @@ def f(k: x25519.X25519PublicKey):
 
 import rsa as pyrsa
 pub, priv = pyrsa.newkeys(512)
+sig = priv.sign(b"m")
+signing_key = PyRSA.generate(2048)
+signing_key.sign(b"m")
+builder(key_usage=1).sign(b"m")
