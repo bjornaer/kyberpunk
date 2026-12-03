@@ -92,6 +92,10 @@ The MVP proves the full loop on a narrow slice: a developer scans a Python or Go
 - [ ] An outside developer completes a recipe from the guide unaided in under 60 minutes (3 test users).
 - [ ] Tagged v0.1 release, signed, with SBOM and `SECURITY.md`, clearly labelled pre-audit.
 
+**Release timing (decided 4 Dec 2026):** the v0.1 tag is not cut when Milestone 1 closes. It ships after the work of the later milestones is covered; the registries hold 0.0.1 name reservations until then.
+
+**Ranking in the MVP (added 4 Dec 2026):** the summary above promises ranked findings, but the policy engine is Milestone 3. Until then the scanner applies a fixed triage order: P1 key exchange, encryption, private keys and endpoints without hybrid TLS (harvest now, decrypt later); P2 other code use (signatures, key generation); P3 certificates and public keys.
+
 ## Milestones 2 to 5
 
 Each milestone widens one axis: reach, judgement, trust, then infrastructure. Order can shift with user feedback, but Milestone 4 (audit) must land before anyone is told the library is production-ready.
