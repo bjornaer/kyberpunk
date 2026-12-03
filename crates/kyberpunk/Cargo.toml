@@ -1,0 +1,10 @@
+[package]
+name = "kyberpunk"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Hybrid post-quantum seal/open and sign/verify over vetted backends (pre-audit)"
+
+[dependencies]
+aws-lc-rs = "=1.19.0"
+zeroize = "1.9.2"
