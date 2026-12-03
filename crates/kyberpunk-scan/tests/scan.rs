@@ -97,6 +97,10 @@ fn source() {
         "main.go:16 ECDSA",
         "main.go:16 EC",
         "main.go:19 TLS ECDHE (no X25519MLKEM768)",
+        "more.go:11 EC",
+        "more.go:13 ECDSA",
+        "more.go:14 EC",
+        "more.go:6 RSA",
     ];
     want.sort();
     assert_eq!(got, want, "{s}");

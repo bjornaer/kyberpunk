@@ -43,6 +43,16 @@ const GO_PACKAGES: &[(&str, &str)] = &[
     ("golang.org/x/crypto/ed25519", "Ed25519"),
 ];
 
+/// RSA/EC-specific helpers in Go's otherwise generic crypto/x509.
+const GO_X509: &[(&str, &str)] = &[
+    ("ParsePKCS1PrivateKey", "RSA"),
+    ("ParsePKCS1PublicKey", "RSA"),
+    ("MarshalPKCS1PrivateKey", "RSA"),
+    ("MarshalPKCS1PublicKey", "RSA"),
+    ("ParseECPrivateKey", "EC"),
+    ("MarshalECPrivateKey", "EC"),
+];
+
 /// A local name bound to a vulnerable module, and where it was imported.
 struct Binding {
     name: String,
@@ -69,6 +79,8 @@ pub fn scan(path: &Path, src: &[u8]) -> Vec<Finding> {
         python,
         binds: Vec::new(),
         tls: Vec::new(),
+        x509: Vec::new(),
+        in_key_literal: false,
         out: Vec::new(),
     };
     s.imports(tree.root_node());
@@ -99,6 +111,10 @@ struct Scan<'a> {
     binds: Vec<Binding>,
     /// Local names of Go's crypto/tls.
     tls: Vec<String>,
+    /// Local names of Go's crypto/x509.
+    x509: Vec<String>,
+    /// Inside a Go key-struct literal: nested key literals are the same key.
+    in_key_literal: bool,
     out: Vec<Finding>,
 }
 
@@ -161,8 +177,10 @@ impl Scan<'_> {
                     Some(a) => self.text(a),
                     None => path.rsplit('/').next().unwrap_or(path).to_owned(),
                 };
-                if path == "crypto/tls" {
-                    self.tls.push(local.clone());
+                match path {
+                    "crypto/tls" => self.tls.push(local.clone()),
+                    "crypto/x509" => self.x509.push(local.clone()),
+                    _ => {}
                 }
                 self.bind(local, path, line);
             }
@@ -175,23 +193,52 @@ impl Scan<'_> {
         match n.kind() {
             "call" | "call_expression" => {
                 let callee = self.text(n.child_by_field_name("function").unwrap());
-                let hit = self.binds.iter_mut().find(|b| {
-                    callee == b.name
-                        || callee
-                            .strip_prefix(&b.name)
-                            .is_some_and(|r| r.starts_with('.'))
-                });
-                if let Some(b) = hit {
-                    b.used = true;
-                    let alg = b.alg;
+                if let Some(alg) = self.resolve(&callee) {
+                    self.out
+                        .push(finding(self.path, line, alg, format!("call {callee}")));
+                } else if let Some((pkg, f)) = callee.split_once('.')
+                    && self.x509.iter().any(|x| x == pkg)
+                    && let Some((_, alg)) = GO_X509.iter().find(|(name, _)| *name == f)
+                {
                     self.out
                         .push(finding(self.path, line, alg, format!("call {callee}")));
                 }
             }
-            "composite_literal" => self.tls_config(n, line),
+            "composite_literal" => {
+                self.tls_config(n, line);
+                let ty = n.child_by_field_name("type").unwrap();
+                if ty.kind() == "qualified_type" {
+                    let ty = self.text(ty);
+                    if let Some(alg) = self.resolve(&ty) {
+                        let nested = std::mem::replace(&mut self.in_key_literal, true);
+                        if !nested {
+                            self.out
+                                .push(finding(self.path, line, alg, format!("literal {ty}")));
+                        }
+                        children(n).for_each(|c| self.uses(c));
+                        self.in_key_literal = nested;
+                        return;
+                    }
+                }
+            }
             _ => {}
         }
         children(n).for_each(|c| self.uses(c));
+    }
+
+    /// Algorithm of `name.member...` if `name` is bound to a vulnerable module.
+    /// Go qualified names are exactly `pkg.Ident`; anything longer is a local
+    /// variable shadowing the package (`rsa.D.Bytes()`).
+    fn resolve(&mut self, callee: &str) -> Option<&'static str> {
+        let python = self.python;
+        let b = self.binds.iter_mut().find(|b| {
+            callee == b.name
+                || callee
+                    .strip_prefix(&b.name)
+                    .is_some_and(|r| r.starts_with('.') && (python || !r[1..].contains('.')))
+        })?;
+        b.used = true;
+        Some(b.alg)
     }
 
     /// Go 1.24+ offers X25519MLKEM768 by default; an explicit CurvePreferences
