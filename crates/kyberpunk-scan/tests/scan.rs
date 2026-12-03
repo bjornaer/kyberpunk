@@ -5,7 +5,7 @@ fn fixtures() {
     let out = Command::new(env!("CARGO_BIN_EXE_kyberpunk"))
         .args([
             "scan",
-            concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures"),
+            concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/keys"),
         ])
         .output()
         .unwrap();
@@ -40,7 +40,7 @@ fn cbom() {
         .args(["scan", "--cbom", file.to_str().unwrap()])
         .arg(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/rsa.cer"
+            "/tests/fixtures/keys/rsa.cer"
         ))
         .status()
         .unwrap()
@@ -60,4 +60,44 @@ fn cbom() {
             .unwrap()
             .ends_with("rsa.cer")
     );
+}
+
+#[test]
+fn source() {
+    let out = Command::new(env!("CARGO_BIN_EXE_kyberpunk"))
+        .args([
+            "scan",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/src"),
+        ])
+        .output()
+        .unwrap();
+    let s = String::from_utf8(out.stdout).unwrap();
+    let mut got: Vec<String> = s
+        .lines()
+        .filter(|l| l.starts_with("VULNERABLE"))
+        .map(|l| {
+            let loc = l.split_whitespace().find(|w| w.contains("/src/")).unwrap();
+            let file_line = loc.rsplit('/').next().unwrap();
+            let alg = l[23..l.find(loc).unwrap()].trim();
+            format!("{file_line} {alg}")
+        })
+        .collect();
+    got.sort();
+    let mut want = vec![
+        "app.py:6 X25519",
+        "app.py:9 RSA",
+        "app.py:10 RSA",
+        "app.py:11 EC",
+        "app.py:11 EC",
+        "app.py:12 RSA",
+        "app.py:13 Ed25519",
+        "main.go:10 Ed25519",
+        "main.go:14 RSA",
+        "main.go:15 RSA",
+        "main.go:16 ECDSA",
+        "main.go:16 EC",
+        "main.go:19 TLS ECDHE (no X25519MLKEM768)",
+    ];
+    want.sort();
+    assert_eq!(got, want, "{s}");
 }

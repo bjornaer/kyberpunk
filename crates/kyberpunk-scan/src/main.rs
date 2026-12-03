@@ -3,6 +3,7 @@
 
 mod cbom;
 mod files;
+mod source;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -79,6 +80,7 @@ fn walk(path: &Path, out: &mut Vec<Finding>) {
         && let Ok(data) = std::fs::read(path)
     {
         out.extend(files::scan(path, &data));
+        out.extend(source::scan(path, &data));
     }
 }
 
