@@ -1,0 +1,13 @@
+# key/cert material: every file with a PEM key or certificate block
+tests/certs/expired/ca/ca-private.key
+tests/certs/expired/ca/ca.crt
+tests/certs/expired/server/server.key
+tests/certs/expired/server/server.pem
+tests/certs/mtls/client/client.key
+tests/certs/mtls/client/client.pem
+tests/certs/valid/server/server.key
+tests/certs/valid/server/server.pem
+
+# found by scanner v0.1, checked by hand
+
+# missed by scanner v0.1, found by hand

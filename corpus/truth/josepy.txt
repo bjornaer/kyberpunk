@@ -1,0 +1,44 @@
+# key/cert material: every file with a PEM key or certificate block
+tests/jwk_test.py
+tests/testdata/cert-100sans.pem
+tests/testdata/cert-idnsans.pem
+tests/testdata/cert-san.pem
+tests/testdata/cert.pem
+tests/testdata/critical-san.pem
+tests/testdata/dsa1024_key.pem
+tests/testdata/ec_p256_key.pem
+tests/testdata/ec_p384_key.pem
+tests/testdata/ec_p521_key.pem
+tests/testdata/rsa1024_key.pem
+tests/testdata/rsa2048_cert.pem
+tests/testdata/rsa2048_key.pem
+tests/testdata/rsa256_key.pem
+tests/testdata/rsa512_key.pem
+
+# found by scanner v0.1, checked by hand
+src/josepy/jwa.py:131
+src/josepy/jwa.py:138
+src/josepy/jwa.py:15
+src/josepy/jwa.py:160
+src/josepy/jwa.py:182
+src/josepy/jwk.py:215
+src/josepy/jwk.py:250
+src/josepy/jwk.py:251
+src/josepy/jwk.py:252
+src/josepy/jwk.py:253
+src/josepy/jwk.py:255
+src/josepy/jwk.py:342
+src/josepy/jwk.py:344
+src/josepy/jwk.py:346
+src/josepy/jwk.py:386
+src/josepy/jwk.py:394
+src/josepy/util.py:10
+tests/jwa_test.py:159
+tests/jwa_test.py:167
+tests/jwa_test.py:176
+tests/jwa_test.py:180
+tests/testdata/cert.der
+
+# missed by scanner v0.1, found by hand
+src/josepy/jwa.py:109
+src/josepy/jwa.py:120

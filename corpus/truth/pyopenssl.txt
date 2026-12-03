@@ -1,0 +1,17 @@
+# key/cert material: every file with a PEM key or certificate block
+doc/api/crypto.rst
+tests/test_crypto.py
+
+# found by scanner v0.1, checked by hand
+src/OpenSSL/SSL.py:22
+src/OpenSSL/crypto.py:24
+src/OpenSSL/crypto.py:80
+src/OpenSSL/crypto.py:83
+tests/test_crypto.py:20
+tests/test_ssl.py:1903
+tests/test_ssl.py:236
+tests/test_ssl.py:255
+tests/test_ssl.py:279
+tests/test_ssl.py:540
+
+# missed by scanner v0.1, found by hand

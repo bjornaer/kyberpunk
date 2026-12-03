@@ -1,0 +1,24 @@
+# key/cert material: every file with a PEM key or certificate block
+ocsp_test.go
+
+# found by scanner v0.1, checked by hand
+account.go:105
+crypto.go:374
+crypto.go:377
+crypto.go:379
+crypto.go:381
+crypto.go:383
+crypto.go:385
+crypto_test.go:23
+crypto_test.go:34
+crypto_test.go:64
+events_test.go:95
+ocsp_test.go:383
+
+# missed by scanner v0.1, found by hand
+crypto.go:53
+crypto.go:59
+crypto.go:91
+crypto.go:104
+crypto_test.go:97
+crypto_test.go:99

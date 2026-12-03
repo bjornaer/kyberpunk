@@ -1,0 +1,41 @@
+# key/cert material: every file with a PEM key or certificate block
+cmd/age/testdata/ed25519.txt
+cmd/age/testdata/encrypted_keys.txt
+cmd/age/testdata/pkcs8.txt
+cmd/age/testdata/pqc.txt
+cmd/age/testdata/rsa.txt
+
+# found by scanner v0.1, checked by hand
+agessh/agessh.go:147
+agessh/agessh.go:17
+agessh/agessh.go:243
+agessh/agessh.go:248
+agessh/agessh.go:258
+agessh/agessh.go:300
+agessh/agessh.go:360
+agessh/agessh.go:370
+agessh/agessh.go:96
+agessh/agessh_test.go:102
+agessh/agessh_test.go:135
+agessh/agessh_test.go:206
+agessh/agessh_test.go:215
+agessh/agessh_test.go:248
+agessh/agessh_test.go:252
+agessh/agessh_test.go:36
+agessh/agessh_test.go:50
+agessh/agessh_test.go:93
+agessh/encrypted_keys.go:10
+agessh/encrypted_keys.go:9
+cmd/age/parse.go:10
+plugin/encode.go:103
+plugin/encode.go:92
+tag/internal/tagtest/tagtest.go:26
+tag/tag.go:98
+tag/tag_test.go:278
+x25519.go:130
+x25519.go:182
+x25519.go:73
+x25519.go:78
+
+# missed by scanner v0.1, found by hand
+agessh/agessh_test.go:26

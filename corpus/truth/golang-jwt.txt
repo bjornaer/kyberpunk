@@ -1,0 +1,47 @@
+# key/cert material: every file with a PEM key or certificate block
+test/ec256-private.pem
+test/ec256-public.pem
+test/ec384-private.pem
+test/ec384-public.pem
+test/ec512-private.pem
+test/ec512-public.pem
+test/ed25519-private.pem
+test/ed25519-public.pem
+test/examplePaddedKey-public.pem
+test/privateSecure.pem
+test/sample_key
+test/sample_key.pub
+
+# found by scanner v0.1, checked by hand
+ecdsa.go:111
+ecdsa.go:83
+ecdsa_test.go:4
+ecdsa_utils.go:4
+ed25519.go:49
+ed25519_utils.go:5
+http_example_test.go:7
+parser_test.go:5
+rsa.go:65
+rsa.go:88
+rsa_pss.go:103
+rsa_pss.go:127
+rsa_pss_test.go:4
+rsa_test.go:123
+rsa_utils.go:4
+test/helpers.go:5
+
+# missed by scanner v0.1, found by hand
+ecdsa_utils.go:27
+rsa_pss.go:34
+rsa_pss.go:37
+rsa_pss.go:51
+rsa_pss.go:54
+rsa_pss.go:68
+rsa_pss.go:71
+rsa_pss_test.go:105
+rsa_pss_test.go:113
+rsa_test.go:128
+rsa_utils.go:27
+rsa_utils.go:63
+rsa_utils.go:94
+ed25519.go:73

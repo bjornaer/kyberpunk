@@ -1,0 +1,18 @@
+# key/cert material: every file with a PEM key or certificate block
+google/example_test.go
+google/testdata/gcloud/credentials
+jwt/example_test.go
+jwt/jwt_test.go
+
+# found by scanner v0.1, checked by hand
+google/jwt.go:8
+google/jwt_test.go:144
+internal/oauth2.go:8
+jws/jws.go:160
+jws/jws.go:179
+jws/jws_test.go:27
+jws/jws_test.go:83
+
+# missed by scanner v0.1, found by hand
+google/jwt_test.go:152
+internal/oauth2.go:27

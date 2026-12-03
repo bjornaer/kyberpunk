@@ -1,0 +1,122 @@
+[
+ {
+  "name": "pyjwt",
+  "url": "https://github.com/jpadilla/pyjwt",
+  "commit": "0d231bfe088fc9af9a102ad04533daa50cbb2ac5",
+  "lang": "python"
+ },
+ {
+  "name": "python-jose",
+  "url": "https://github.com/mpdavis/python-jose",
+  "commit": "018b310ddb8b50dcfd09a0c152117835a21dd656",
+  "lang": "python"
+ },
+ {
+  "name": "josepy",
+  "url": "https://github.com/certbot/josepy",
+  "commit": "9a323ec538577805a2909ddf4f28753fbab2fa0a",
+  "lang": "python"
+ },
+ {
+  "name": "py_webauthn",
+  "url": "https://github.com/duo-labs/py_webauthn",
+  "commit": "c9ba2b7dad6b76bec89e44c76c8ed81fc43287bb",
+  "lang": "python"
+ },
+ {
+  "name": "paramiko",
+  "url": "https://github.com/paramiko/paramiko",
+  "commit": "0e9ccb91e0f9a68f2587233d523ad7fe46e730fe",
+  "lang": "python"
+ },
+ {
+  "name": "pyopenssl",
+  "url": "https://github.com/pyca/pyopenssl",
+  "commit": "edd41a01e7853958afe578df97198400fc13c80f",
+  "lang": "python"
+ },
+ {
+  "name": "trustme",
+  "url": "https://github.com/python-trio/trustme",
+  "commit": "3316e32594ea4a525be7d4ccc74c1e999726fd34",
+  "lang": "python"
+ },
+ {
+  "name": "jwcrypto",
+  "url": "https://github.com/latchset/jwcrypto",
+  "commit": "e3a89d52ec988b017c23c7a6a360d54a8e3458ab",
+  "lang": "python"
+ },
+ {
+  "name": "requests",
+  "url": "https://github.com/psf/requests",
+  "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+  "lang": "python"
+ },
+ {
+  "name": "flask",
+  "url": "https://github.com/pallets/flask",
+  "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+  "lang": "python"
+ },
+ {
+  "name": "golang-jwt",
+  "url": "https://github.com/golang-jwt/jwt",
+  "commit": "3623013e3c5266613b1beff6e9819b3c303ad715",
+  "lang": "go"
+ },
+ {
+  "name": "go-jose",
+  "url": "https://github.com/go-jose/go-jose",
+  "commit": "14a45b3a2e4ba87a8b434315290806710d0ebd49",
+  "lang": "go"
+ },
+ {
+  "name": "mkcert",
+  "url": "https://github.com/FiloSottile/mkcert",
+  "commit": "1c1dc4ed27ed5936046b6398d39cab4d657a2d8e",
+  "lang": "go"
+ },
+ {
+  "name": "age",
+  "url": "https://github.com/FiloSottile/age",
+  "commit": "27282b6f4feedd127d810e21e119d1ca61fcbadb",
+  "lang": "go"
+ },
+ {
+  "name": "minica",
+  "url": "https://github.com/jsha/minica",
+  "commit": "2efa5c5f15e8a8df09cc8eb2b27d0a2ab75c7522",
+  "lang": "go"
+ },
+ {
+  "name": "certmagic",
+  "url": "https://github.com/caddyserver/certmagic",
+  "commit": "cfd20205029dd9bd1166cdbd3e9708cba4d4db26",
+  "lang": "go"
+ },
+ {
+  "name": "oauth2",
+  "url": "https://github.com/golang/oauth2",
+  "commit": "0f01e8215572819016fac21b005f5f32ba407798",
+  "lang": "go"
+ },
+ {
+  "name": "gliderlabs-ssh",
+  "url": "https://github.com/gliderlabs/ssh",
+  "commit": "909fa952d4e4cea072e860c61ecdd365764b4dce",
+  "lang": "go"
+ },
+ {
+  "name": "cobra",
+  "url": "https://github.com/spf13/cobra",
+  "commit": "adbc8813901bba65827259daa8e22ff94ec1f30e",
+  "lang": "go"
+ },
+ {
+  "name": "gorilla-mux",
+  "url": "https://github.com/gorilla/mux",
+  "commit": "db9d1d0073d27a0a2d9a8c1bc52aa0af4374d265",
+  "lang": "go"
+ }
+]

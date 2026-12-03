@@ -1,0 +1,46 @@
+# key/cert material: every file with a PEM key or certificate block
+jose/backends/cryptography_backend.py
+tests/algorithms/test_EC.py
+tests/algorithms/test_HMAC.py
+tests/algorithms/test_RSA.py
+tests/test_firebase.py
+tests/test_jwe.py
+tests/test_jws.py
+
+# found by scanner v0.1, checked by hand
+jose/backends/cryptography_backend.py:102
+jose/backends/cryptography_backend.py:139
+jose/backends/cryptography_backend.py:145
+jose/backends/cryptography_backend.py:208
+jose/backends/cryptography_backend.py:209
+jose/backends/cryptography_backend.py:210
+jose/backends/cryptography_backend.py:265
+jose/backends/cryptography_backend.py:291
+jose/backends/cryptography_backend.py:292
+jose/backends/cryptography_backend.py:293
+jose/backends/cryptography_backend.py:294
+jose/backends/cryptography_backend.py:296
+jose/backends/cryptography_backend.py:306
+jose/backends/cryptography_backend.py:316
+jose/backends/cryptography_backend.py:98
+tests/algorithms/test_EC.py:111
+tests/algorithms/test_EC.py:238
+tests/algorithms/test_RSA.py:11
+tests/algorithms/test_RSA.py:226
+
+# missed by scanner v0.1, found by hand
+jose/backends/rsa_backend.py:161
+jose/backends/rsa_backend.py:183
+jose/backends/rsa_backend.py:198
+jose/backends/rsa_backend.py:201
+jose/backends/rsa_backend.py:204
+jose/backends/rsa_backend.py:210
+jose/backends/rsa_backend.py:221
+jose/backends/rsa_backend.py:228
+jose/backends/rsa_backend.py:230
+jose/backends/rsa_backend.py:237
+jose/backends/rsa_backend.py:240
+jose/backends/rsa_backend.py:275
+jose/backends/rsa_backend.py:280
+jose/backends/cryptography_backend.py:380
+jose/backends/cryptography_backend.py:388

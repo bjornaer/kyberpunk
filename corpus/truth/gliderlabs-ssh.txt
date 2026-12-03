@@ -1,0 +1,6 @@
+# key/cert material: every file with a PEM key or certificate block
+
+# found by scanner v0.1, checked by hand
+util.go:12
+
+# missed by scanner v0.1, found by hand
