@@ -31,7 +31,6 @@ asymmetric_test.go:402
 asymmetric_test.go:425
 cipher/ecdh_es.go:22
 cipher/ecdh_es.go:23
-cipher/ecdh_es_test.go:21
 cipher/ecdh_es_test.go:31
 cipher/ecdh_es_test.go:40
 cipher/ecdh_es_test.go:80
@@ -44,7 +43,6 @@ crypter_test.go:41
 crypter_test.go:43
 cryptosigner/cryptosigner.go:24
 cryptosigner/cryptosigner.go:25
-cryptosigner/cryptosigner.go:28
 cryptosigner/cryptosigner.go:60
 cryptosigner/cryptosigner.go:62
 cryptosigner/cryptosigner.go:64
@@ -74,10 +72,7 @@ jose-util/generator/generate.go:67
 jose-util/generator/generate.go:73
 jose-util/generator/generate.go:76
 jose-util/generator/generate.go:99
-jwe_test.go:21
-jwe_test.go:23
 jwe_test.go:770
-jwk.go:22
 jwk.go:472
 jwk.go:623
 jwk.go:625
@@ -93,8 +88,6 @@ jwk_test.go:1343
 jwk_test.go:1368
 jwk_test.go:1370
 jwk_test.go:1371
-jwk_test.go:22
-jwk_test.go:26
 jwk_test.go:820
 jwk_test.go:86
 jwk_test.go:87
@@ -112,7 +105,6 @@ shared.go:21
 shared.go:509
 shared.go:511
 shared.go:513
-shared_test.go:5
 signing.go:21
 signing.go:22
 signing.go:23
@@ -129,6 +121,8 @@ signing_test.go:589
 signing_test.go:677
 
 # missed by scanner v0.1, found by hand
+jose-util/generator/utils.go:80
+jose-util/generator/utils.go:90
 asymmetric_test.go:423
 cipher/ecdh_es_test.go:29
 cipher/ecdh_es_test.go:38

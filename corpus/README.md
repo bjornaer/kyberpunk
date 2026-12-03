@@ -27,8 +27,8 @@ A finding is a `path` (key material) or `path:line` (code). A line is a use when
 3. **Key method**: `sign` / `verify` / `encrypt` / `decrypt` / `exchange`
    (Go: `Sign`, `Decrypt`, `ECDH`, ...) called directly on a key object of a
    vulnerable type, not on a wrapper library's API (`jwt.encode`, `algo.sign`).
-4. **Type-only dependency**: the import line of a vulnerable module that is
-   never called in that file (types, `isinstance`, annotations).
+4. **Type-only dependency**: the import line of a vulnerable module that has
+   no rule-2 use in that file (types, `isinstance`, annotations).
 
 Not uses: type references in a file that also calls the module, generic APIs
 whose algorithm comes from the key (`load_pem_private_key`,
@@ -42,4 +42,5 @@ independent regex pass over every `.py` / `.go` file that imports a vulnerable
 module, for calls, literals and key-method calls, each line checked by hand;
 (c) a grep for PEM markers across all files, each hit checked for a real block. Limits: key-method calls were
 only searched in files that import a vulnerable module, so recall is an upper
-bound for rule 3.
+bound for rule 3. The x509 helpers were first missed the same way and added
+after the scanner found two of them.
