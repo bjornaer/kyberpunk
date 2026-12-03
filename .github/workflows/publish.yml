@@ -85,9 +85,6 @@ jobs:
     if: inputs.target == 'npm' || inputs.target == 'all'
     runs-on: ubuntu-24.04
     environment: ${{ inputs.dry_run && 'dry-run' || 'npm' }}
-    permissions:
-      contents: read
-      id-token: write # npm provenance
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -100,4 +97,6 @@ jobs:
         working-directory: npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --provenance --access public ${{ inputs.dry_run && '--dry-run' || '' }}
+        # Add --provenance (and id-token: write) once the repo is public; npm
+        # rejects provenance from private repos.
+        run: npm publish --access public ${{ inputs.dry_run && '--dry-run' || '' }}
