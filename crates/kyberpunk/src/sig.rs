@@ -6,8 +6,7 @@
 
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use aws_lc_rs::signature::{
-    ED25519, Ed25519KeyPair, KeyPair, ML_DSA_65, ML_DSA_65_SIGNING, PqdsaKeyPair,
-    UnparsedPublicKey,
+    ED25519, Ed25519KeyPair, KeyPair, ML_DSA_65, ML_DSA_65_SIGNING, PqdsaKeyPair, UnparsedPublicKey,
 };
 use zeroize::Zeroizing;
 
@@ -57,12 +56,24 @@ impl SigningKey {
     pub fn verifying_key(&self) -> VerifyingKey {
         VerifyingKey {
             mldsa: self.mldsa.public_key().as_ref().to_vec(),
-            ed: self.ed.public_key().as_ref().try_into().expect("Ed25519 pk is 32 bytes"),
+            ed: self
+                .ed
+                .public_key()
+                .as_ref()
+                .try_into()
+                .expect("Ed25519 pk is 32 bytes"),
         }
     }
 
     pub fn to_bytes(&self) -> Zeroizing<Vec<u8>> {
-        Zeroizing::new([&format::header(ID_SIGNING)[..], &*self.mldsa_seed, &*self.ed_seed].concat())
+        Zeroizing::new(
+            [
+                &format::header(ID_SIGNING)[..],
+                &*self.mldsa_seed,
+                &*self.ed_seed,
+            ]
+            .concat(),
+        )
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
@@ -85,7 +96,10 @@ impl VerifyingKey {
             return Err(Error);
         }
         let (mldsa, ed) = body.split_at(MLDSA_PK_LEN);
-        Ok(Self { mldsa: mldsa.to_vec(), ed: ed.try_into().map_err(|_| Error)? })
+        Ok(Self {
+            mldsa: mldsa.to_vec(),
+            ed: ed.try_into().map_err(|_| Error)?,
+        })
     }
 }
 
@@ -104,8 +118,12 @@ pub fn verify(vk: &VerifyingKey, message: &[u8], signature: &[u8]) -> Result<(),
     }
     let (mldsa, ed) = body.split_at(MLDSA_SIG_LEN);
     let m = [LABEL, message].concat();
-    let ok_m = UnparsedPublicKey::new(&ML_DSA_65, &vk.mldsa).verify(&m, mldsa).is_ok();
-    let ok_e = UnparsedPublicKey::new(&ED25519, &vk.ed).verify(&m, ed).is_ok();
+    let ok_m = UnparsedPublicKey::new(&ML_DSA_65, &vk.mldsa)
+        .verify(&m, mldsa)
+        .is_ok();
+    let ok_e = UnparsedPublicKey::new(&ED25519, &vk.ed)
+        .verify(&m, ed)
+        .is_ok();
     if ok_m && ok_e { Ok(()) } else { Err(Error) }
 }
 
