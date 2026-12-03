@@ -83,7 +83,7 @@ pub fn scan(path: &Path, src: &[u8]) -> Vec<Finding> {
 
 fn finding(path: &Path, line: usize, alg: &str, detail: String) -> Finding {
     Finding {
-        path: path.to_owned(),
+        location: path.display().to_string(),
         line: Some(line),
         kind: "code",
         algorithm: alg.to_owned(),

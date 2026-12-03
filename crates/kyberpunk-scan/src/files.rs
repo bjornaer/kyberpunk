@@ -16,21 +16,21 @@ pub fn scan(path: &Path, data: &[u8]) -> Vec<Finding> {
     let mut out = Vec::new();
     if data.windows(11).any(|w| w == b"-----BEGIN ") {
         for pem in Pem::iter_from_buffer(data).flatten() {
-            out.extend(object(path, &pem.label, &pem.contents));
+            out.extend(object(&path.display().to_string(), &pem.label, &pem.contents));
         }
     } else if path
         .extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| DER_EXT.contains(&e.to_ascii_lowercase().as_str()))
     {
-        out.extend(object(path, "", data));
+        out.extend(object(&path.display().to_string(), "", data));
     }
     out
 }
 
-fn object(path: &Path, label: &str, der: &[u8]) -> Option<Finding> {
+pub fn object(location: &str, label: &str, der: &[u8]) -> Option<Finding> {
     let f = |kind, (algorithm, vulnerable), detail| Finding {
-        path: path.to_owned(),
+        location: location.to_owned(),
         line: None,
         kind,
         algorithm,

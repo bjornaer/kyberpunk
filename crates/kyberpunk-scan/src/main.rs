@@ -5,11 +5,12 @@ mod cbom;
 mod files;
 mod source;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::ExitCode;
 
 pub struct Finding {
-    pub path: PathBuf,
+    /// File path, or host:port for endpoints.
+    pub location: String,
     pub line: Option<usize>,
     /// certificate | private-key | public-key | code | endpoint
     pub kind: &'static str,
@@ -87,8 +88,8 @@ fn walk(path: &Path, out: &mut Vec<Finding>) {
 fn summary(findings: &[Finding]) {
     for f in findings {
         let loc = match f.line {
-            Some(l) => format!("{}:{l}", f.path.display()),
-            None => f.path.display().to_string(),
+            Some(l) => format!("{}:{l}", f.location),
+            None => f.location.clone(),
         };
         let mark = if f.vulnerable { "VULNERABLE" } else { "ok" };
         let detail = if f.detail.is_empty() {

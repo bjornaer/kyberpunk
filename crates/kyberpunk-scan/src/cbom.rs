@@ -17,7 +17,7 @@ pub fn render(findings: &[Finding]) -> Value {
                 }),
                 _ => json!({"assetType": "algorithm"}),
             };
-            let mut occ = json!({"location": f.path.display().to_string()});
+            let mut occ = json!({"location": f.location});
             if let Some(l) = f.line {
                 occ["line"] = json!(l);
             }
