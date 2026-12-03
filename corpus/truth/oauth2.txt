@@ -1,7 +1,5 @@
 # key/cert material: every file with a PEM key or certificate block
-google/example_test.go
 google/testdata/gcloud/credentials
-jwt/example_test.go
 jwt/jwt_test.go
 
 # found by scanner v0.1, checked by hand

@@ -14,8 +14,8 @@ python3 corpus/run.py        # clones into corpus/.cache (gitignored)
 
 A finding is a `path` (key material) or `path:line` (code). A line is a use when it:
 
-1. **Key material**: the file contains a PEM `PRIVATE KEY`, `PUBLIC KEY` or
-   `CERTIFICATE` block (any file type, including docs and source strings), or
+1. **Key material**: the file contains a complete PEM `PRIVATE KEY`, `PUBLIC KEY`
+   or `CERTIFICATE` block with a body (a bare `-----BEGIN` marker is not one) (any file type, including docs and source strings), or
    is a DER key or certificate.
 2. **Call or construction** of a quantum-vulnerable public-key API from a
    supported library: `cryptography.hazmat.primitives.asymmetric.*`,
@@ -40,6 +40,6 @@ symmetric crypto.
 Union of (a) every scanner v0.1 finding, each checked by hand; (b) an
 independent regex pass over every `.py` / `.go` file that imports a vulnerable
 module, for calls, literals and key-method calls, each line checked by hand;
-(c) a grep for PEM markers across all files. Limits: key-method calls were
+(c) a grep for PEM markers across all files, each hit checked for a real block. Limits: key-method calls were
 only searched in files that import a vulnerable module, so recall is an upper
 bound for rule 3.

@@ -1,5 +1,4 @@
 # key/cert material: every file with a PEM key or certificate block
-docs/faq.rst
 docs/usage.rst
 tests/keys/testkey2_rsa.pub.pem
 tests/keys/testkey_ec.priv
@@ -12,7 +11,6 @@ tests/keys/testkey_pkcs1.pub.pem
 tests/keys/testkey_rsa.cer
 tests/keys/testkey_rsa.priv
 tests/test_advisory.py
-tests/test_algorithms.py
 
 # found by scanner v0.1, checked by hand
 jwt/algorithms.py:1109

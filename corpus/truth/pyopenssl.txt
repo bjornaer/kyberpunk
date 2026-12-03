@@ -1,5 +1,4 @@
 # key/cert material: every file with a PEM key or certificate block
-doc/api/crypto.rst
 tests/test_crypto.py
 
 # found by scanner v0.1, checked by hand

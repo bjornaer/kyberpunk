@@ -1,7 +1,5 @@
 # key/cert material: every file with a PEM key or certificate block
-jose/backends/cryptography_backend.py
 tests/algorithms/test_EC.py
-tests/algorithms/test_HMAC.py
 tests/algorithms/test_RSA.py
 tests/test_firebase.py
 tests/test_jwe.py
