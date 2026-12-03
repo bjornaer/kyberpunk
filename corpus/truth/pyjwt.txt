@@ -17,8 +17,6 @@ jwt/algorithms.py:1109
 jwt/algorithms.py:1110
 jwt/algorithms.py:1114
 jwt/algorithms.py:1116
-jwt/algorithms.py:41
-jwt/algorithms.py:61
 jwt/algorithms.py:641
 jwt/algorithms.py:647
 jwt/algorithms.py:658
@@ -57,15 +55,11 @@ tests/test_algorithms.py:16
 tests/test_algorithms.py:1612
 tests/test_algorithms.py:1645
 tests/test_algorithms.py:1774
-tests/test_algorithms.py:1786
 tests/test_algorithms.py:1788
-tests/test_algorithms.py:1805
 tests/test_algorithms.py:1807
-tests/test_algorithms.py:1817
 tests/test_algorithms.py:1824
 tests/test_algorithms.py:20
 tests/test_algorithms.py:24
-tests/test_algorithms.py:28
 tests/test_api_jws.py:27
 tests/test_api_jws.py:31
 tests/utils.py:36

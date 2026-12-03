@@ -35,7 +35,6 @@ src/josepy/jwk.py:394
 src/josepy/util.py:10
 tests/jwa_test.py:159
 tests/jwa_test.py:167
-tests/jwa_test.py:176
 tests/jwa_test.py:180
 tests/testdata/cert.der
 

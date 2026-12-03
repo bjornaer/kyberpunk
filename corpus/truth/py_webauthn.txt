@@ -2,17 +2,14 @@
 webauthn/helpers/known_root_certs.py
 
 # found by scanner v0.1, checked by hand
-webauthn/helpers/algorithms.py:1
 webauthn/helpers/algorithms.py:45
 webauthn/helpers/algorithms.py:47
 webauthn/helpers/algorithms.py:55
 webauthn/helpers/algorithms.py:57
 webauthn/helpers/algorithms.py:59
-webauthn/helpers/decoded_public_key_to_cryptography.py:4
 webauthn/helpers/decoded_public_key_to_cryptography.py:55
 webauthn/helpers/decoded_public_key_to_cryptography.py:66
 webauthn/helpers/decoded_public_key_to_cryptography.py:79
-webauthn/helpers/decoded_public_key_to_cryptography.py:9
 webauthn/helpers/verify_signature.py:1
 webauthn/helpers/verify_signature.py:2
 webauthn/helpers/verify_signature.py:4
