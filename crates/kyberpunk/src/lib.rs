@@ -4,6 +4,7 @@
 //! All primitives come from aws-lc-rs; this crate only composes and encodes.
 
 pub mod kem;
+pub mod sig;
 
 /// Opaque error: never says *why* an operation failed, to avoid oracles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
