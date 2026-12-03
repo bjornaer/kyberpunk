@@ -31,6 +31,7 @@ pub fn render(findings: &[Finding]) -> Value {
                 "properties": [
                     {"name": "kyberpunk:kind", "value": f.kind},
                     {"name": "kyberpunk:quantum-vulnerable", "value": f.vulnerable.to_string()},
+                    {"name": "kyberpunk:priority", "value": f.priority().to_string()},
                 ],
             })
         })

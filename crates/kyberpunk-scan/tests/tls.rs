@@ -57,7 +57,7 @@ fn probe(addr: &str) -> String {
 fn hybrid_server() {
     let s = probe(&server(true));
     assert!(
-        s.contains("ok         endpoint    TLS key exchange X25519MLKEM768"),
+        s.contains("ok endpoint    TLS key exchange X25519MLKEM768"),
         "{s}"
     );
     assert!(s.contains("certificate RSA-2048"), "{s}");
@@ -66,9 +66,6 @@ fn hybrid_server() {
 #[test]
 fn classical_server() {
     let s = probe(&server(false));
-    assert!(
-        s.contains("VULNERABLE endpoint    TLS key exchange X25519 "),
-        "{s}"
-    );
+    assert!(s.contains("P1 endpoint    TLS key exchange X25519 "), "{s}");
     assert!(s.contains("X25519MLKEM768 not offered"), "{s}");
 }

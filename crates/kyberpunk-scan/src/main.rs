@@ -20,6 +20,34 @@ pub struct Finding {
     pub detail: String,
 }
 
+impl Finding {
+    /// Fixed triage order until the policy engine (Milestone 3) exists.
+    /// 1: harvest-now-decrypt-later exposure (key exchange, encryption,
+    ///    private keys, endpoints without hybrid TLS); 2: other code use
+    ///    (signatures, key generation); 3: certificates and public keys,
+    ///    replaced at renewal. 0: not quantum-vulnerable.
+    pub fn priority(&self) -> u8 {
+        const P1: &[&str] = &[
+            "ecdh", "x25519", "x448", "oaep", "encrypt", "decrypt", "exchange", "tls",
+        ];
+        if !self.vulnerable {
+            return 0;
+        }
+        match self.kind {
+            "private-key" | "endpoint" => 1,
+            "certificate" | "public-key" => 3,
+            _ => {
+                let text = format!("{} {}", self.algorithm, self.detail).to_lowercase();
+                if self.algorithm == "DH" || P1.iter().any(|k| text.contains(k)) {
+                    1
+                } else {
+                    2
+                }
+            }
+        }
+    }
+}
+
 const SKIP_DIRS: &[&str] = &[".git", "target", "node_modules", ".venv", "venv", "vendor"];
 const MAX_FILE: u64 = 4 << 20;
 
@@ -57,6 +85,8 @@ fn main() -> ExitCode {
     for h in &hosts {
         findings.extend(tls::probe(h));
     }
+    // Stable sort: P1, P2, P3, then not vulnerable; scan order within each.
+    findings.sort_by_key(|f| (f.priority() == 0, f.priority()));
     summary(&findings);
     if let Some(file) = cbom_out {
         let json = serde_json::to_string_pretty(&cbom::render(&findings)).expect("json");
@@ -102,17 +132,30 @@ fn summary(findings: &[Finding]) {
             Some(l) => format!("{}:{l}", f.location),
             None => f.location.clone(),
         };
-        let mark = if f.vulnerable { "VULNERABLE" } else { "ok" };
+        let mark = match f.priority() {
+            0 => "ok".to_string(),
+            p => format!("P{p}"),
+        };
         let detail = if f.detail.is_empty() {
             String::new()
         } else {
             format!(" ({})", f.detail)
         };
-        println!("{mark:10} {:11} {:24} {loc}{detail}", f.kind, f.algorithm);
+        println!("{mark:2} {:11} {:24} {loc}{detail}", f.kind, f.algorithm);
     }
+    let count = |p| findings.iter().filter(|f| f.priority() == p).count();
     let n = findings.iter().filter(|f| f.vulnerable).count();
     println!(
-        "\n{n} quantum-vulnerable of {} crypto assets found",
-        findings.len()
+        "\n{n} quantum-vulnerable of {} crypto assets found (P1 {}, P2 {}, P3 {})",
+        findings.len(),
+        count(1),
+        count(2),
+        count(3)
     );
+    if n > 0 {
+        println!(
+            "P1 key exchange, encryption, private keys (harvest now, decrypt later); \
+             P2 signatures and other code; P3 certificates and public keys"
+        );
+    }
 }

@@ -27,10 +27,13 @@ fn fixtures() {
             .find(|l| l.contains(&format!("/{file}")))
             .unwrap_or_else(|| panic!("{file} not found in:\n{s}"));
         assert!(line.contains(alg), "{line}");
-        assert_eq!(line.starts_with("VULNERABLE"), vuln, "{line}");
+        assert_eq!(line.starts_with('P'), vuln, "{line}");
     }
     assert!(!s.contains("readme"));
-    assert!(s.contains("8 quantum-vulnerable of 9"));
+    assert!(
+        s.contains("8 quantum-vulnerable of 9 crypto assets found (P1 5, P2 0, P3 3)"),
+        "{s}"
+    );
 }
 
 #[test]
@@ -74,11 +77,11 @@ fn source() {
     let s = String::from_utf8(out.stdout).unwrap();
     let mut got: Vec<String> = s
         .lines()
-        .filter(|l| l.starts_with("VULNERABLE"))
+        .filter(|l| l.starts_with('P') && l.contains("/src/"))
         .map(|l| {
             let loc = l.split_whitespace().find(|w| w.contains("/src/")).unwrap();
             let file_line = loc.rsplit('/').next().unwrap();
-            let alg = l[23..l.find(loc).unwrap()].trim();
+            let alg = l[15..l.find(loc).unwrap()].trim();
             format!("{file_line} {alg}")
         })
         .collect();
@@ -88,7 +91,6 @@ fn source() {
         "app.py:9 RSA",
         "app.py:10 RSA",
         "app.py:11 EC",
-        "app.py:11 EC",
         "app.py:12 RSA",
         "app.py:13 Ed25519",
         "app.py:23 RSA",
@@ -97,8 +99,7 @@ fn source() {
         "main.go:10 Ed25519",
         "main.go:14 RSA",
         "main.go:15 RSA",
-        "main.go:16 ECDSA",
-        "main.go:16 EC",
+        "main.go:16 ECDSA/EC",
         "main.go:19 TLS ECDHE (no X25519MLKEM768)",
         "more.go:11 EC",
         "more.go:13 ECDSA",

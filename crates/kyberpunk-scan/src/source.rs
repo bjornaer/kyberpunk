@@ -100,7 +100,23 @@ pub fn scan(path: &Path, src: &[u8]) -> Vec<Finding> {
         s.out
             .push(finding(path, b.line, b.alg, format!("import {}", b.name)));
     }
+    // One finding per line: `padding.OAEP(mgf=padding.MGF1(...))` is one use.
     s.out.sort_by_key(|f| f.line);
+    s.out.dedup_by(|next, prev| {
+        if next.line != prev.line {
+            return false;
+        }
+        // A concrete call beats the heuristic's "RSA/ECC" guess.
+        if prev.algorithm == "RSA/ECC" {
+            prev.algorithm = next.algorithm.clone();
+        } else if next.algorithm != "RSA/ECC"
+            && !prev.algorithm.split('/').any(|a| a == next.algorithm)
+        {
+            prev.algorithm = format!("{}/{}", prev.algorithm, next.algorithm);
+        }
+        prev.detail = format!("{}, {}", prev.detail, next.detail);
+        true
+    });
     s.out
 }
 
