@@ -32,3 +32,32 @@ fn fixtures() {
     assert!(!s.contains("readme"));
     assert!(s.contains("8 quantum-vulnerable of 9"));
 }
+
+#[test]
+fn cbom() {
+    let file = std::env::temp_dir().join(format!("kyberpunk-cbom-{}.json", std::process::id()));
+    let ok = Command::new(env!("CARGO_BIN_EXE_kyberpunk"))
+        .args(["scan", "--cbom", file.to_str().unwrap()])
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/rsa.cer"
+        ))
+        .status()
+        .unwrap()
+        .success();
+    assert!(ok);
+    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(v["bomFormat"], "CycloneDX");
+    assert_eq!(v["specVersion"], "1.6");
+    let c = &v["components"][0];
+    assert_eq!(c["type"], "cryptographic-asset");
+    assert_eq!(c["name"], "RSA-2048");
+    assert_eq!(c["cryptoProperties"]["assetType"], "certificate");
+    assert!(
+        c["evidence"]["occurrences"][0]["location"]
+            .as_str()
+            .unwrap()
+            .ends_with("rsa.cer")
+    );
+}

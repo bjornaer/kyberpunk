@@ -1,6 +1,7 @@
 //! `kyberpunk scan`: offline inventory of quantum-vulnerable public-key crypto.
 //! Never touches the network except for an explicit endpoint probe.
 
+mod cbom;
 mod files;
 
 use std::path::{Path, PathBuf};
@@ -19,15 +20,23 @@ pub struct Finding {
 const SKIP_DIRS: &[&str] = &[".git", "target", "node_modules", ".venv", "venv", "vendor"];
 const MAX_FILE: u64 = 4 << 20;
 
-const USAGE: &str = "usage: kyberpunk scan PATH...";
+const USAGE: &str = "usage: kyberpunk scan [--cbom FILE] PATH...";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let Some(("scan", paths)) = args.split_first().map(|(c, r)| (c.as_str(), r)) else {
+    let Some(("scan", mut rest)) = args.split_first().map(|(c, r)| (c.as_str(), r)) else {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
-    if paths.is_empty() {
+    let mut cbom_out = None;
+    if let [flag, file, tail @ ..] = rest
+        && flag == "--cbom"
+    {
+        cbom_out = Some(file);
+        rest = tail;
+    }
+    let paths = rest;
+    if paths.is_empty() || paths.iter().any(|p| p.starts_with("--")) {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     }
@@ -36,6 +45,13 @@ fn main() -> ExitCode {
         walk(Path::new(p), &mut findings);
     }
     summary(&findings);
+    if let Some(file) = cbom_out {
+        let json = serde_json::to_string_pretty(&cbom::render(&findings)).expect("json");
+        if let Err(e) = std::fs::write(file, json + "\n") {
+            eprintln!("error: writing {file}: {e}");
+            return ExitCode::FAILURE;
+        }
+    }
     ExitCode::SUCCESS
 }
 
