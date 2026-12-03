@@ -27,6 +27,10 @@ tests/algorithms/test_RSA.py:11
 tests/algorithms/test_RSA.py:226
 
 # missed by scanner v0.1, found by hand
+jose/backends/rsa_backend.py:152
+jose/backends/rsa_backend.py:155
+jose/backends/rsa_backend.py:158
+jose/backends/rsa_backend.py:169
 jose/backends/rsa_backend.py:161
 jose/backends/rsa_backend.py:183
 jose/backends/rsa_backend.py:198
