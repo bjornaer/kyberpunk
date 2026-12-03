@@ -17,3 +17,7 @@ os.urandom(16)
 
 def f(k: x25519.X25519PublicKey):
     return k
+
+
+import rsa as pyrsa
+pub, priv = pyrsa.newkeys(512)

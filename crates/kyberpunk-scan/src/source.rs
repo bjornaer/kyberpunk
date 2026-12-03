@@ -30,6 +30,9 @@ const PY_MODULES: &[(&str, &str)] = &[
     ("Crypto.Signature.pss", "RSA"),
     ("Crypto.Signature.DSS", "ECDSA/DSA"),
     ("Crypto.Signature.eddsa", "EdDSA"),
+    // PyPI `rsa` (pure-Python RSA, used by google-auth and python-jose).
+    ("rsa", "RSA"),
+    ("rsa.pem", "RSA"),
 ];
 
 const GO_PACKAGES: &[(&str, &str)] = &[
@@ -56,6 +59,7 @@ const GO_X509: &[(&str, &str)] = &[
 /// A local name bound to a vulnerable module, and where it was imported.
 struct Binding {
     name: String,
+    module: &'static str,
     alg: &'static str,
     line: usize,
     used: bool,
@@ -85,7 +89,14 @@ pub fn scan(path: &Path, src: &[u8]) -> Vec<Finding> {
     };
     s.imports(tree.root_node());
     s.uses(tree.root_node());
-    for b in s.binds.iter().filter(|b| !b.used) {
+    // Type-only: report the import when no name from that module is used.
+    let used: Vec<&str> = s
+        .binds
+        .iter()
+        .filter(|b| b.used)
+        .map(|b| b.module)
+        .collect();
+    for b in s.binds.iter().filter(|b| !used.contains(&b.module)) {
         s.out
             .push(finding(path, b.line, b.alg, format!("import {}", b.name)));
     }
@@ -129,9 +140,10 @@ impl Scan<'_> {
     fn bind(&mut self, name: String, module: &str, line: usize) {
         let table = if self.python { PY_MODULES } else { GO_PACKAGES };
         let module = module.replacen("Cryptodome.", "Crypto.", 1);
-        if let Some((_, alg)) = table.iter().find(|(m, _)| *m == module) {
+        if let Some((module, alg)) = table.iter().find(|(m, _)| *m == module) {
             self.binds.push(Binding {
                 name,
+                module,
                 alg,
                 line,
                 used: false,

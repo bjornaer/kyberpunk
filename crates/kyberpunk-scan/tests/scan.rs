@@ -91,6 +91,7 @@ fn source() {
         "app.py:11 EC",
         "app.py:12 RSA",
         "app.py:13 Ed25519",
+        "app.py:23 RSA",
         "main.go:10 Ed25519",
         "main.go:14 RSA",
         "main.go:15 RSA",
