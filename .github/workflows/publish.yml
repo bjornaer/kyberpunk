@@ -8,10 +8,9 @@
 #   PyPI:      add a pending trusted publisher for project `kyberpunk`:
 #              owner bjornaer, repo kyberpunk, workflow publish.yml,
 #              environment pypi. No token needed.
-#   npm:       create a granular access token with publish rights (the package
-#              does not exist yet, so trusted publishing can't be set up before
-#              the first publish); save it as repo secret NPM_TOKEN. After the
-#              first publish, configure npm trusted publishing and delete it.
+#   npm:       trusted publisher on npmjs.com for package `kyberpunk`:
+#              repo bjornaer/kyberpunk, workflow publish.yml, environment npm.
+#              No token needed.
 #   GitHub:    create environments `crates-io`, `pypi` and `npm`, each with a required
 #              reviewer, so nothing publishes without a human approving it.
 #
@@ -85,6 +84,9 @@ jobs:
     if: inputs.target == 'npm' || inputs.target == 'all'
     runs-on: ubuntu-24.04
     environment: ${{ inputs.dry_run && 'dry-run' || 'npm' }}
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,10 +95,9 @@ jobs:
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
+      - run: npm --version # trusted publishing needs npm >= 11.5.1
       - name: npm publish
         working-directory: npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        # Add --provenance (and id-token: write) once the repo is public; npm
-        # rejects provenance from private repos.
+        # Add --provenance once the repo is public; npm rejects provenance
+        # from private repos.
         run: npm publish --access public ${{ inputs.dry_run && '--dry-run' || '' }}
