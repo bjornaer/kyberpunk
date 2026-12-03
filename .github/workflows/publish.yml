@@ -1,4 +1,4 @@
-# Publishes kyberpunk to crates.io and/or PyPI. Manual only.
+# Publishes kyberpunk to crates.io, PyPI and/or npm. Manual only.
 #
 # One-time setup (repo owner):
 #   crates.io: create an API token scoped to "publish-new" + "publish-update"
@@ -8,7 +8,11 @@
 #   PyPI:      add a pending trusted publisher for project `kyberpunk`:
 #              owner bjornaer, repo kyberpunk, workflow publish.yml,
 #              environment pypi. No token needed.
-#   GitHub:    create environments `crates-io` and `pypi`, each with a required
+#   npm:       create a granular access token with publish rights (the package
+#              does not exist yet, so trusted publishing can't be set up before
+#              the first publish); save it as repo secret NPM_TOKEN. After the
+#              first publish, configure npm trusted publishing and delete it.
+#   GitHub:    create environments `crates-io`, `pypi` and `npm`, each with a required
 #              reviewer, so nothing publishes without a human approving it.
 #
 # Run with dry_run=true first; it builds and checks everything but uploads nothing.
@@ -20,7 +24,7 @@ on:
       target:
         description: Registry to publish to
         type: choice
-        options: [crates-io, pypi, both]
+        options: [crates-io, pypi, npm, all]
         required: true
       dry_run:
         description: Build and check only, upload nothing
@@ -32,7 +36,7 @@ permissions:
 
 jobs:
   crates-io:
-    if: inputs.target == 'crates-io' || inputs.target == 'both'
+    if: inputs.target == 'crates-io' || inputs.target == 'all'
     runs-on: ubuntu-24.04
     environment: ${{ inputs.dry_run && 'dry-run' || 'crates-io' }}
     steps:
@@ -46,7 +50,7 @@ jobs:
         run: cargo publish -p kyberpunk --locked ${{ inputs.dry_run && '--dry-run' || '' }}
 
   pypi-build:
-    if: inputs.target == 'pypi' || inputs.target == 'both'
+    if: inputs.target == 'pypi' || inputs.target == 'all'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,3 +80,24 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  npm:
+    if: inputs.target == 'npm' || inputs.target == 'all'
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.dry_run && 'dry-run' || 'npm' }}
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - name: npm publish
+        working-directory: npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public ${{ inputs.dry_run && '--dry-run' || '' }}

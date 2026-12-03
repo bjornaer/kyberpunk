@@ -1,0 +1,12 @@
+{
+  "name": "kyberpunk",
+  "version": "0.0.1",
+  "description": "Hybrid post-quantum crypto toolkit (pre-audit, early development)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bjornaer/kyberpunk.git"
+  },
+  "main": "index.js",
+  "files": ["index.js", "README.md"]
+}
