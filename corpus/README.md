@@ -1,6 +1,6 @@
 # Scanner corpus
 
-25 real open-source repos (10 Python, 10 Go, 5 Java), pinned by commit in `repos.json`.
+30 real open-source repos (10 Python, 10 Go, 5 Java, 5 JavaScript/TypeScript), pinned by commit in `repos.json`.
 flask, cobra and gorilla/mux are negative controls (no expected findings);
 requests only has test certificates. `truth/<repo>.txt` lists every expected finding; `run.py` scans the
 corpus and writes `RESULTS.md` with recall, precision and every miss and false
@@ -70,3 +70,22 @@ scanner was then extended to the same rules. Java's 1.000 therefore means "the
 scanner implements the stated rules on these repos", not "no Java use can be
 missed": `getInstance(variable)` with a value set elsewhere, and reflection,
 are out of scope by rule.
+
+## JavaScript / TypeScript
+
+Rule 2 for JS/TS: Node `crypto` calls that fix the algorithm
+(`generateKeyPair[Sync]('rsa'|'ec'|'x25519'|...)`, `publicEncrypt`,
+`privateDecrypt`, `createECDH`, Diffie-Hellman functions,
+`createSign('RSA-SHA256')`); WebCrypto calls or algorithm objects naming
+RSA-OAEP, RSA-PSS, RSASSA-PKCS1-v1_5, ECDSA, ECDH, Ed25519, X25519, Ed448 or
+X448; calls through algorithm-specific packages (tweetnacl box/sign, @noble
+curves, elliptic, node-forge `pki.rsa`, node-rsa); TLS `ecdhCurve` lists
+without X25519MLKEM768. Not uses: calls where the algorithm is a variable,
+wrapper-library APIs (`jws.createSign`, jose `generateKeyPair`), DOM type
+declarations. Rule 4: imports of algorithm-specific packages with no call.
+
+The JS truth is the scanner's findings, each reviewed by hand, plus an
+independent grep for crypto API names (every hit reviewed; none was a use the
+scanner missed) and for PEM blocks. PEM blocks were also checked by hand: one
+test file holds a "certificate" whose base64 decodes to placeholder text, and
+is not key material. The same limit as Java applies to the JS numbers.

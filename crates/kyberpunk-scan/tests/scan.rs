@@ -169,3 +169,49 @@ fn java() {
     want.sort();
     assert_eq!(got, want);
 }
+
+#[test]
+fn javascript_typescript() {
+    let out = Command::new(env!("CARGO_BIN_EXE_kyberpunk"))
+        .args([
+            "scan",
+            "--json",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/js"),
+        ])
+        .output()
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let mut got: Vec<String> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| {
+            let file = f["location"]
+                .as_str()
+                .unwrap()
+                .rsplit('/')
+                .next()
+                .unwrap()
+                .to_owned();
+            format!("{file}:{} {}", f["line"], f["algorithm"].as_str().unwrap())
+        })
+        .collect();
+    got.sort();
+    let mut want = vec![
+        "node.js:7 RSA",
+        "node.js:8 RSA",
+        "node.js:9 ECDH",
+        "node.js:10 X25519",
+        "node.js:11 EC",
+        "node.js:12 RSA",
+        "node.js:13 TLS ECDHE (no X25519MLKEM768)",
+        "typesonly.ts:1 X25519/Ed25519",
+        "web.ts:5 ECDSA",
+        "web.ts:9 RSA",
+        "web.ts:10 X25519",
+        "web.ts:11 EC P-256",
+        "web.ts:12 RSA",
+    ];
+    want.sort();
+    assert_eq!(got, want);
+}
