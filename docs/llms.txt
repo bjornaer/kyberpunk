@@ -25,6 +25,7 @@ Pre-audit. Primitives come from AWS-LC via aws-lc-rs; Kyberpunk only composes th
 
 - [cli](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/reference/cli.md): CLI options, exit codes, rule IDs
 - [policies](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/policies.md): Policy profiles: NIST IR 8547, OMB M-26-15, BSI TR-02102-1, custom YAML deadlines
+- [risk](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/risk.md): Risk scores from data lifetime and exposure (kyberpunk.yaml)
 - [json-output](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/reference/json-output.md): JSON output schema (kyberpunk.scan/1, kyberpunk.explain/1)
 - [ci](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/ci.md): GitHub Action and GitLab template, baselines
 - [FORMAT](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/FORMAT.md): Wire formats and the hybrid constructions

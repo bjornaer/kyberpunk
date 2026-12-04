@@ -1,0 +1,11 @@
+# Project config for risk scores. Paths are matched against findings as printed
+# when you run `kyberpunk scan .` from this directory.
+policy: nist-ir-8547
+threat_year: 2030      # your assumption; no authority publishes one
+assets:
+  - paths: ["orders/**", "certs/**"]
+    data_lifetime_years: 10   # card data kept for chargebacks and audits
+    exposure: internet
+  - paths: ["gateway/**"]
+    data_lifetime_years: 1
+    exposure: internet

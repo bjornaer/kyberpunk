@@ -22,7 +22,9 @@ cryptography itself, and neither should you.
    (1 most urgent), `kind`, `algorithm`, `location`, `line`, `detail`.
    Work in priority order: P1, then P2, then P3. Each vulnerable finding has
    a `deadline` and a `fix`; ask which policy applies (`--policy
-   nist-ir-8547`, `nist-ir-8547-federal`, `bsi-tr-02102-1` or a YAML file). Schema:
+   nist-ir-8547`, `nist-ir-8547-federal`, `bsi-tr-02102-1` or a YAML file).
+   If the repo has a `kyberpunk.yaml`, each finding also has a `risk.score`;
+   fix higher scores first within a priority. Schema:
    [references/json-output.md](references/json-output.md).
 3. **Understand one rule.** `kyberpunk explain --json KP001` returns what the
    rule means, why it matters and the fix.
