@@ -49,7 +49,7 @@ Until v0.1 there are no release binaries; `cargo install` builds from source and
 
 Output formats: text, JSON (`--json`), SARIF 2.1.0 (`--format sarif`) and a CycloneDX 1.6 cryptography bill of materials (`--cbom FILE`). The scanner runs offline; only `--tls` opens network connections, and only to the hosts you name. Recall and precision per language are measured on a corpus of 40 real repositories, see [`corpus/RESULTS.md`](corpus/RESULTS.md).
 
-**Judge.** Each finding has a rule ID and a priority: P1 for anything exposed to "harvest now, decrypt later" (key exchange, encryption, private keys, endpoints without hybrid TLS), P2 for signatures and other code, P3 for certificates and public keys. `kyberpunk explain KP001` prints why a rule matters and how to fix it. Each finding also gets a deadline from a policy profile (`--policy`): NIST IR 8547 (default), the federal high-value dates from OMB M-26-15, BSI TR-02102-1, or your own YAML ([policies](docs/policies.md)). Planned: CNSA 2.0, and risk scoring by data lifetime and exposure.
+**Judge.** Each finding has a rule ID and a priority: P1 for anything exposed to "harvest now, decrypt later" (key exchange, encryption, private keys, endpoints without hybrid TLS), P2 for signatures and other code, P3 for certificates and public keys. `kyberpunk explain KP001` prints why a rule matters and how to fix it. Each finding also gets a deadline from a policy profile (`--policy`): NIST IR 8547 (default), the federal high-value dates from OMB M-26-15, BSI TR-02102-1, or your own YAML ([policies](docs/policies.md)). A risk score (0-100) ranks findings by how long the data must stay secret and how exposed the system is, from a `kyberpunk.yaml` you write ([risk](docs/risk.md)). Planned: a CNSA 2.0 profile.
 
 **Replace.** A small library, in Rust, Python, Go, Node.js and Java (a JCA provider), plus a C ABI, whose default is hybrid: X25519 + ML-KEM-768 for encryption, ML-DSA-65 + Ed25519 for signatures. Keys are typed, nonces and randomness are never caller-supplied, and every key, ciphertext and signature carries a format version and algorithm ID ([formats](docs/FORMAT.md)). Planned: codemods that rewrite common patterns.
 
@@ -112,7 +112,7 @@ Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`
 | Area | Works now | Planned |
 | --- | --- | --- |
 | Scanner | Python, Go, Java, JS/TS, C/C++, Rust; PEM/DER/OpenSSH keys and certificates; TLS endpoints; text, JSON, SARIF, CBOM | More languages (C#, Kotlin, Swift, PHP, Ruby); infrastructure config (nginx, OpenSSH, Kubernetes) |
-| Judge | P1/P2/P3 priority, rule IDs, `explain`, policy deadlines (NIST IR 8547, OMB M-26-15, BSI, custom YAML) | CNSA 2.0 profile, risk scoring, codemods, size-impact warnings |
+| Judge | P1/P2/P3 priority, rule IDs, `explain`, policy deadlines (NIST IR 8547, OMB M-26-15, BSI, custom YAML), risk scores by data lifetime and exposure | CNSA 2.0 profile, codemods, size-impact warnings, org status report |
 | Library | Rust, Python, Go, Node.js, Java (JCA) and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC | Standard-compatible formats (X-Wing, LAMPS composite); packages on registries at v0.1 |
 | CI | GitHub Action and GitLab template with SARIF and baseline | Release binaries, Marketplace listing |
 | Assurance | NIST known-answer tests, OpenSSL interop, fuzzing in CI | External audit, OSS-Fuzz, timing-leak checks, FIPS mode |
@@ -717,7 +717,7 @@ Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/reference
 
 ```
 kyberpunk scan [--format text|json|sarif] [--json] [--cbom FILE] [--tls HOST[:PORT]]...
-               [--baseline FILE] [--policy NAME|FILE] [PATH]...
+               [--baseline FILE] [--policy NAME|FILE] [--config FILE] [PATH]...
 kyberpunk explain [--json] RULE-OR-FINDING-ID
 kyberpunk --help | --version
 ```
@@ -726,6 +726,8 @@ The scanner runs offline. Only `--tls` opens network connections, and only to
 the hosts you name.
 
 `--policy` picks the deadlines attached to each finding: `nist-ir-8547` (default), `nist-ir-8547-federal`, `bsi-tr-02102-1`, or a YAML file. See [policies](../policies.md).
+
+`--config` reads data lifetime and exposure per path for [risk scores](../risk.md); without it, `./kyberpunk.yaml` is used if present.
 
 ## Exit codes
 
@@ -806,6 +808,49 @@ Dates must be `YYYY-MM-DD`. An invalid file is a usage error (exit code 2) that 
 
 ---
 
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/risk.md
+
+# Risk scores
+
+Findings already have a priority (P1, P2, P3) and a deadline from the [policy](policies.md). A risk score (0-100) ranks them further using two things only you know: how long the protected data must stay secret, and how exposed the system is. Put them in `kyberpunk.yaml`:
+
+```yaml
+policy: nist-ir-8547          # optional; --policy on the command line wins
+threat_year: 2030             # the year you assume a quantum computer can break today's keys
+assets:
+  - paths: ["services/payments/**", "certs/**"]
+    data_lifetime_years: 10   # how long the data must stay confidential
+    exposure: internet        # internet | internal | offline
+  - paths: ["tools/**"]
+    data_lifetime_years: 1
+    exposure: offline
+```
+
+`kyberpunk scan` reads `./kyberpunk.yaml` if it exists, or the file given with `--config`. Paths use `*` (within a directory), `**` (any depth) and `?`, and are matched against each finding's location as printed (a leading `./` is ignored), so write them relative to where you run the scan. Endpoints match on `host:port`. The first matching asset wins; a finding that matches none has unknown lifetime and exposure.
+
+## The score
+
+| Part | Points |
+| --- | --- |
+| Priority | P1 60, P2 35, P3 15 |
+| Harvest now, decrypt later: key exchange, encryption or a private key (KP001, KP003, KP004, KP005) protecting data whose lifetime reaches `threat_year` (this year + lifetime >= threat_year) | +25 |
+| Exposure | internet +10, internal +5, offline or unknown 0 |
+| Policy deadline 3 years away or less | +5 |
+
+Capped at 100. Unknown inputs add nothing; nothing is guessed.
+
+`threat_year` defaults to 2030, the year NIST IR 8547 deprecates quantum-vulnerable algorithms. No standards body publishes a date for a cryptographically relevant quantum computer, so set your own assumption.
+
+## Where scores appear
+
+- JSON: `risk` on each finding: `{"score": 95, "data_lifetime_years": 10, "exposure": "internet", "hndl": true}` (`null` when not vulnerable).
+- SARIF: the standard `rank` field (0-100) on each result.
+- Text: findings are sorted by score within each priority; with a config file, each line ends with `[risk N]` (and "harvest now decrypt later" where it applies).
+
+Try it on the demo: `cd examples/demo && kyberpunk scan .` (the demo has a `kyberpunk.yaml`).
+
+---
+
 Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/reference/json-output.md
 
 # JSON output (`kyberpunk.scan/1`)
@@ -855,6 +900,7 @@ but never removed or changed in meaning. Breaking changes get `kyberpunk.scan/2`
 | `deadline` | Migrate-by date (`YYYY-MM-DD`) under the selected [policy](../policies.md); `null` if not vulnerable. |
 | `disallowed_after` | Hard stop date if the policy sets one, else `null`. |
 | `fix` | What to do (same text as `kyberpunk explain`); `null` if not vulnerable. |
+| `risk` | `{score, data_lifetime_years, exposure, hndl}` from the [risk config](../risk.md); `null` if not vulnerable. Lifetime and exposure are `null` when no config matches. |
 
 `policy` (top level) names the profile and its source. These fields were added within `kyberpunk.scan/1` (additive).
 
@@ -1007,7 +1053,9 @@ cryptography itself, and neither should you.
    (1 most urgent), `kind`, `algorithm`, `location`, `line`, `detail`.
    Work in priority order: P1, then P2, then P3. Each vulnerable finding has
    a `deadline` and a `fix`; ask which policy applies (`--policy
-   nist-ir-8547`, `nist-ir-8547-federal`, `bsi-tr-02102-1` or a YAML file). Schema:
+   nist-ir-8547`, `nist-ir-8547-federal`, `bsi-tr-02102-1` or a YAML file).
+   If the repo has a `kyberpunk.yaml`, each finding also has a `risk.score`;
+   fix higher scores first within a priority. Schema:
    [references/json-output.md](references/json-output.md).
 3. **Understand one rule.** `kyberpunk explain --json KP001` returns what the
    rule means, why it matters and the fix.

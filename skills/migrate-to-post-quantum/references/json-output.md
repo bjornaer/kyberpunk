@@ -45,6 +45,7 @@ but never removed or changed in meaning. Breaking changes get `kyberpunk.scan/2`
 | `deadline` | Migrate-by date (`YYYY-MM-DD`) under the selected [policy](../policies.md); `null` if not vulnerable. |
 | `disallowed_after` | Hard stop date if the policy sets one, else `null`. |
 | `fix` | What to do (same text as `kyberpunk explain`); `null` if not vulnerable. |
+| `risk` | `{score, data_lifetime_years, exposure, hndl}` from the [risk config](../risk.md); `null` if not vulnerable. Lifetime and exposure are `null` when no config matches. |
 
 `policy` (top level) names the profile and its source. These fields were added within `kyberpunk.scan/1` (additive).
 
