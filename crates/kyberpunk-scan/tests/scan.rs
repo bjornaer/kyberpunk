@@ -127,3 +127,45 @@ fn migration_examples() {
         assert!(s.contains(f), "{f} should be flagged:\n{s}");
     }
 }
+
+#[test]
+fn java() {
+    let out = Command::new(env!("CARGO_BIN_EXE_kyberpunk"))
+        .args([
+            "scan",
+            "--json",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/java"),
+        ])
+        .output()
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let mut got: Vec<String> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| {
+            let file = f["location"]
+                .as_str()
+                .unwrap()
+                .rsplit('/')
+                .next()
+                .unwrap()
+                .to_owned();
+            format!("{file}:{} {}", f["line"], f["algorithm"].as_str().unwrap())
+        })
+        .collect();
+    got.sort();
+    let mut want = vec![
+        "Crypto.java:11 RSA",
+        "Crypto.java:12 RSA",
+        "Crypto.java:13 ECDSA",
+        "Crypto.java:14 X25519",
+        "Crypto.java:15 EC",
+        "Crypto.java:16 EC",
+        "Crypto.java:17 Ed25519",
+        "Crypto.java:23 DSA",
+        "TypesOnly.java:1 RSA",
+    ];
+    want.sort();
+    assert_eq!(got, want);
+}

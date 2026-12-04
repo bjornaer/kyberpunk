@@ -69,6 +69,7 @@ pub fn scan(path: &Path, src: &[u8]) -> Vec<Finding> {
     let (lang, python) = match path.extension().and_then(|e| e.to_str()) {
         Some("py") => (tree_sitter_python::LANGUAGE, true),
         Some("go") => (tree_sitter_go::LANGUAGE, false),
+        Some("java") => return crate::java::scan(path, src),
         _ => return Vec::new(),
     };
     let mut parser = Parser::new();

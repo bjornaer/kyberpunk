@@ -3,6 +3,7 @@
 
 pub mod cbom;
 pub mod files;
+pub mod java;
 pub mod report;
 pub mod rules;
 pub mod source;

@@ -1,6 +1,6 @@
 # Scanner corpus
 
-20 real open-source repos (10 Python, 10 Go), pinned by commit in `repos.json`.
+25 real open-source repos (10 Python, 10 Go, 5 Java), pinned by commit in `repos.json`.
 flask, cobra and gorilla/mux are negative controls (no expected findings);
 requests only has test certificates. `truth/<repo>.txt` lists every expected finding; `run.py` scans the
 corpus and writes `RESULTS.md` with recall, precision and every miss and false
@@ -44,3 +44,29 @@ module, for calls, literals and key-method calls, each line checked by hand;
 only searched in files that import a vulnerable module, so recall is an upper
 bound for rule 3. The x509 helpers were first missed the same way and added
 after the scanner found two of them.
+
+## Java
+
+Java's JCA names the algorithm with a string, so rule 2 reads:
+
+- `Cipher|Signature|KeyPairGenerator|KeyFactory|KeyAgreement.getInstance(X)`
+  where X is a string literal or a named constant (`KeyAlgorithm.RSA`) naming
+  RSA, EC, ECDSA, ECDH, DSA, DH, EdDSA or XDH. `getInstance(variable)` in
+  generic plumbing is algorithm-agnostic and not a use.
+- Constructors of JDK or BouncyCastle classes that fix the algorithm
+  (`RSAPublicKeySpec`, `ECPoint`, `DSAPublicKeySpec`, `ECDSASigner`, ...).
+  A library's own wrapper classes (`RSASigner` in fusionauth-jwt) are not.
+
+Rule 3 doesn't apply: JCA operations run on engine objects whose algorithm is
+already fixed at `getInstance`. Rule 4 covers imports of algorithm-specific
+types (`java.security.interfaces.RSA*`, `java.security.spec.EC*`,
+BouncyCastle `RSA*`/`EC*`/...) in files with no rule-2 use. Key material:
+a complete PEM block whose body contains base64 (headers and string
+concatenation allowed).
+
+**Limit of the Java numbers.** The Java truth was built with explicit rules
+(above) plus a hand review of every difference from the scanner, and the
+scanner was then extended to the same rules. Java's 1.000 therefore means "the
+scanner implements the stated rules on these repos", not "no Java use can be
+missed": `getInstance(variable)` with a value set elsewhere, and reflection,
+are out of scope by rule.

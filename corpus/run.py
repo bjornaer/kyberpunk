@@ -80,12 +80,14 @@ def main():
             print(f"{k:60} # {v}")
         return
 
-    rows, log, tot = [], [], [0, 0, 0]
+    rows, log, tot, per_lang = [], [], [0, 0, 0], {}
     for repo in repos:
         found, want = scan(checkout(repo)), truth(repo["name"])
         tp, miss, fp = want & found.keys(), sorted(want - found.keys()), sorted(found.keys() - want)
+        lang = per_lang.setdefault(repo["lang"], [0, 0, 0])
         for i, n in enumerate((len(tp), len(miss), len(fp))):
             tot[i] += n
+            lang[i] += n
         rows.append(f"| {repo['name']} | {repo['lang']} | {len(want)} | {len(tp)} | {len(miss)} | {len(fp)} |")
         log += [f"- MISS {repo['name']}: `{k}`" for k in miss]
         log += [f"- FP {repo['name']}: `{k}` ({found[k]})" for k in fp]
@@ -98,6 +100,11 @@ def main():
         "",
         f"Recall {tp}/{tp + miss} = {tp / max(tp + miss, 1):.3f}, "
         f"precision {tp}/{tp + fp} = {tp / max(tp + fp, 1):.3f}",
+        "",
+        "| language | recall | precision |",
+        "| --- | --- | --- |",
+        *(f"| {l} | {t}/{t + m} = {t / max(t + m, 1):.3f} | {t}/{t + f} = {t / max(t + f, 1):.3f} |"
+          for l, (t, m, f) in per_lang.items()),
         "",
         "| repo | lang | expected | found | missed | false positives |",
         "| --- | --- | --- | --- | --- | --- |",

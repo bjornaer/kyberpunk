@@ -118,5 +118,35 @@
   "url": "https://github.com/gorilla/mux",
   "commit": "db9d1d0073d27a0a2d9a8c1bc52aa0af4374d265",
   "lang": "go"
+ },
+ {
+  "name": "jjwt",
+  "url": "https://github.com/jwtk/jjwt",
+  "commit": "fb71496164c71442d08adec4571d9616ed5e1b8d",
+  "lang": "java"
+ },
+ {
+  "name": "java-jwt",
+  "url": "https://github.com/auth0/java-jwt",
+  "commit": "19425e8d849280d0fe52d20acfa76e2bd4e49698",
+  "lang": "java"
+ },
+ {
+  "name": "fusionauth-jwt",
+  "url": "https://github.com/FusionAuth/fusionauth-jwt",
+  "commit": "1c82711220c20e7d73197f881d5915edb94fec0d",
+  "lang": "java"
+ },
+ {
+  "name": "sshj",
+  "url": "https://github.com/hierynomus/sshj",
+  "commit": "00b8b1dd82d4c4d0b706db7e6c341f8b16381844",
+  "lang": "java"
+ },
+ {
+  "name": "gson",
+  "url": "https://github.com/google/gson",
+  "commit": "ed271aa1fd9948f24e0b68f0db2cf9ed7fa52400",
+  "lang": "java"
  }
 ]
