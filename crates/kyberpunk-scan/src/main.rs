@@ -4,6 +4,7 @@
 use std::path::Path;
 use std::process::ExitCode;
 
+use kyberpunk_scan::policy::{self, Policy};
 use kyberpunk_scan::{Finding, cbom, files, report, rules, source, tls};
 
 const SKIP_DIRS: &[&str] = &[".git", "target", "node_modules", ".venv", "venv", "vendor"];
@@ -23,6 +24,8 @@ SCAN OPTIONS
     --json                     Same as --format json
     --cbom FILE                Also write a CycloneDX 1.6 CBOM to FILE
     --tls HOST[:PORT]          Probe a TLS endpoint (repeatable; port 443 default)
+    --policy NAME|FILE         Deadlines per finding: nist-ir-8547 (default),
+                               nist-ir-8547-federal, bsi-tr-02102-1, or a YAML file
     --baseline FILE            JSON output of an earlier scan; its findings are still
                                reported but don't fail the scan (exit code 1 only
                                for new ones). Create one: kyberpunk scan --json . > FILE
@@ -65,6 +68,7 @@ fn usage(msg: &str) -> ExitCode {
 fn scan(args: &[String]) -> ExitCode {
     let (mut format, mut cbom_out, mut hosts, mut paths) = ("text", None, Vec::new(), Vec::new());
     let mut baseline_file = None;
+    let mut policy_name = "nist-ir-8547".to_owned();
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -76,6 +80,15 @@ fn scan(args: &[String]) -> ExitCode {
             "--cbom" => match it.next() {
                 Some(v) => cbom_out = Some(v.clone()),
                 None => return usage("--cbom takes a file path"),
+            },
+            "--policy" => match it.next() {
+                Some(v) => policy_name = v.clone(),
+                None => {
+                    return usage(&format!(
+                        "--policy takes a built-in ({}) or a YAML file",
+                        policy::BUILT_IN.join(", ")
+                    ));
+                }
             },
             "--baseline" => match it.next() {
                 Some(v) => baseline_file = Some(v.clone()),
@@ -103,6 +116,13 @@ fn scan(args: &[String]) -> ExitCode {
         return ExitCode::from(2);
     }
 
+    let policy = match Policy::load(&policy_name) {
+        Ok(p) => p,
+        Err(msg) => {
+            eprintln!("error: {msg}");
+            return ExitCode::from(2);
+        }
+    };
     let baseline = match baseline_file.as_deref().map(load_baseline) {
         None => Vec::new(),
         Some(Ok(keys)) => keys,
@@ -125,9 +145,9 @@ fn scan(args: &[String]) -> ExitCode {
     // Stable sort: P1, P2, P3, then not vulnerable; scan order within each.
     findings.sort_by_key(|f| (f.priority() == 0, f.priority()));
     match format {
-        "json" => println!("{:#}", report::json(&findings)),
-        "sarif" => println!("{:#}", report::sarif(&findings)),
-        _ => summary(&findings),
+        "json" => println!("{:#}", report::json(&findings, &policy)),
+        "sarif" => println!("{:#}", report::sarif(&findings, &policy)),
+        _ => summary(&findings, &policy),
     }
     if let Some(file) = cbom_out {
         let json = format!("{:#}\n", cbom::render(&findings));
@@ -239,7 +259,7 @@ fn walk(path: &Path, out: &mut Vec<Finding>) {
     }
 }
 
-fn summary(findings: &[Finding]) {
+fn summary(findings: &[Finding], policy: &Policy) {
     for f in findings {
         let loc = match f.line {
             Some(l) => format!("{}:{l}", f.location),
@@ -273,6 +293,17 @@ fn summary(findings: &[Finding]) {
             "P1 key exchange, encryption, private keys (harvest now, decrypt later); \
              P2 signatures and other code; P3 certificates and public keys"
         );
+        // Distinct deadlines under the policy, earliest first.
+        let mut by_date: Vec<(String, usize)> = Vec::new();
+        for d in findings.iter().filter_map(|f| policy.deadline(f)) {
+            match by_date.iter_mut().find(|(m, _)| *m == d.migrate_by) {
+                Some((_, n)) => *n += 1,
+                None => by_date.push((d.migrate_by, 1)),
+            }
+        }
+        by_date.sort();
+        let dates: Vec<String> = by_date.iter().map(|(d, n)| format!("{n} by {d}")).collect();
+        println!("Deadlines ({}): migrate {}", policy.name, dates.join(", "));
         println!("Why and how to fix: kyberpunk explain KP001 (rule IDs in --format json)");
     }
 }
