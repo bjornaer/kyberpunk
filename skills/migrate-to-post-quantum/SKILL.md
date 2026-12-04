@@ -31,7 +31,7 @@ cryptography itself, and neither should you.
 4. **Apply the matching recipe** from [references/recipes.md](references/recipes.md):
    - KP001 (RSA encryption, ECDH, X25519 in code) -> `kem.seal` / `kem.open`
    - KP002 (RSA/ECDSA/EdDSA signatures in code) -> `sig.sign` / `sig.verify`
-   - KP003 (TLS config without X25519MLKEM768) -> put X25519MLKEM768 first or drop the curve list
+   - KP003 (TLS config without X25519MLKEM768) -> `kyberpunk fix --write .` puts X25519MLKEM768 first in literal lists (Go, Node.js, C, Rust); heed its go.mod warning
    - KP004 (endpoint without hybrid TLS) -> upgrade the TLS stack (OpenSSL 3.5+, Go 1.24+)
    - KP005 (private key file) -> migrate the code that uses it, then retire the key and move keys out of the repo
    - KP006/KP007 (certificates, public keys) -> track expiry; replace at renewal

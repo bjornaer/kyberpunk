@@ -332,3 +332,73 @@ fn org_report() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn fix_command() {
+    let dir = std::env::temp_dir().join(format!("kp-fix-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("go.mod"), "module x\n\ngo 1.25\n").unwrap();
+    std::fs::write(
+        dir.join("main.go"),
+        "package main\n\nimport \"crypto/tls\"\n\nvar c = &tls.Config{\n\tCurvePreferences: []tls.CurveID{tls.X25519},\n}\n",
+    )
+    .unwrap();
+    std::fs::copy(
+        concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/src/app.py"),
+        dir.join("app.py"),
+    )
+    .unwrap();
+    let bin = env!("CARGO_BIN_EXE_kyberpunk");
+
+    let dry = Command::new(bin)
+        .args(["fix", "."])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert_eq!(dry.status.code(), Some(1), "dry run with changes exits 1");
+    let patch = String::from_utf8(dry.stdout).unwrap();
+    assert!(
+        patch.contains("+\tCurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.X25519},"),
+        "{patch}"
+    );
+    let err = String::from_utf8(dry.stderr).unwrap();
+    assert!(
+        err.contains("Not rewritten automatically") && err.contains("app.py:10 KP001"),
+        "{err}"
+    );
+    assert!(!err.contains("tlsmlkem"), "go 1.25 needs no warning");
+
+    let w = Command::new(bin)
+        .args(["fix", "--write", "."])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert_eq!(w.status.code(), Some(0));
+    assert!(
+        std::fs::read_to_string(dir.join("main.go"))
+            .unwrap()
+            .contains("tls.X25519MLKEM768")
+    );
+    let again = Command::new(bin)
+        .args(["fix", "."])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert_eq!(again.status.code(), Some(0), "idempotent");
+    assert!(again.stdout.is_empty());
+
+    // Old go directive: the rewrite alone is not enough, and fix says so.
+    std::fs::write(dir.join("go.mod"), "module x\n\ngo 1.22\n").unwrap();
+    std::fs::write(dir.join("main.go"), "package main\n\nimport \"crypto/tls\"\n\nvar c = &tls.Config{CurvePreferences: []tls.CurveID{tls.X25519}}\n").unwrap();
+    let old = Command::new(bin)
+        .args(["fix", "."])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        String::from_utf8(old.stderr)
+            .unwrap()
+            .contains("tlsmlkem=1")
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

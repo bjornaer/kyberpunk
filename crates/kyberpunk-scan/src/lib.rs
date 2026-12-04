@@ -4,6 +4,7 @@
 pub mod c;
 pub mod cbom;
 pub mod files;
+pub mod fix;
 pub mod java;
 pub mod js;
 pub mod org;
