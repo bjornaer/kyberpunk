@@ -6,7 +6,7 @@ use std::process::ExitCode;
 
 use kyberpunk_scan::policy::{self, Policy};
 use kyberpunk_scan::risk::{self, Config};
-use kyberpunk_scan::{Finding, cbom, files, report, rules, source, tls};
+use kyberpunk_scan::{Finding, cbom, files, org, report, rules, source, tls};
 
 const SKIP_DIRS: &[&str] = &[".git", "target", "node_modules", ".venv", "venv", "vendor"];
 const MAX_FILE: u64 = 4 << 20;
@@ -18,6 +18,7 @@ and TLS endpoints. Pre-audit. Runs offline; only --tls touches the network.
 USAGE
     kyberpunk scan [OPTIONS] [PATH]...
     kyberpunk explain [--json] RULE-OR-FINDING-ID
+    kyberpunk report [--format markdown|json] [--previous REPORT.json] [--title TEXT] SCAN.json...
     kyberpunk --help | --version
 
 SCAN OPTIONS
@@ -50,6 +51,7 @@ fn main() -> ExitCode {
     match args.first().map(String::as_str) {
         Some("scan") => scan(&args[1..]),
         Some("explain") => explain(&args[1..]),
+        Some("report") => report_cmd(&args[1..]),
         Some("-h" | "--help" | "help") => {
             print!("{HELP}");
             ExitCode::SUCCESS
@@ -226,6 +228,80 @@ fn load_baseline(file: &str) -> Result<Vec<String>, String> {
                 .collect()
         })
         .unwrap_or_default())
+}
+
+/// Organisation status report from `scan --json` files (one per repository).
+fn report_cmd(args: &[String]) -> ExitCode {
+    let (mut format, mut previous, mut title, mut files) = ("markdown", None, None, Vec::new());
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--format" => match it.next().map(String::as_str) {
+                Some(f @ ("markdown" | "json")) => format = f,
+                _ => return usage("--format takes markdown or json"),
+            },
+            "--previous" => match it.next() {
+                Some(v) => previous = Some(v.clone()),
+                None => {
+                    return usage(
+                        "--previous takes an earlier `kyberpunk report --format json` output",
+                    );
+                }
+            },
+            "--title" => match it.next() {
+                Some(v) => title = Some(v.clone()),
+                None => return usage("--title takes a text"),
+            },
+            f if f.starts_with('-') => return usage(&format!("unknown option `{f}`")),
+            f => files.push(f.to_owned()),
+        }
+    }
+    if files.is_empty() {
+        return usage(
+            "report takes one or more `kyberpunk scan --json` files, for example scans/*.json",
+        );
+    }
+    let repos = match files
+        .iter()
+        .map(|f| org::Repo::load(f))
+        .collect::<Result<Vec<_>, _>>()
+    {
+        Ok(r) => r,
+        Err(msg) => {
+            eprintln!("error: {msg}");
+            return ExitCode::from(2);
+        }
+    };
+    let previous = match previous.map(|p| {
+        std::fs::read_to_string(&p)
+            .map_err(|e| e.to_string())
+            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).map_err(|e| e.to_string()))
+            .and_then(|v| {
+                if v["schema"] == org::REPORT_SCHEMA {
+                    Ok(v)
+                } else {
+                    Err(format!("expected schema {}", org::REPORT_SCHEMA))
+                }
+            })
+            .map_err(|e| format!("cannot use previous report `{p}`: {e}. Pass an earlier `kyberpunk report --format json` output."))
+    }) {
+        None => None,
+        Some(Ok(v)) => Some(v),
+        Some(Err(msg)) => {
+            eprintln!("error: {msg}");
+            return ExitCode::from(2);
+        }
+    };
+    let (y, m, d) = kyberpunk_scan::risk::today();
+    let r = org::build(&repos, previous.as_ref(), &format!("{y:04}-{m:02}-{d:02}"));
+    match format {
+        "json" => println!("{r:#}"),
+        _ => {
+            let title = title.unwrap_or_else(|| "Post-quantum migration status".to_owned());
+            print!("{}", org::markdown(&r, &title));
+        }
+    }
+    ExitCode::SUCCESS
 }
 
 fn explain(args: &[String]) -> ExitCode {
