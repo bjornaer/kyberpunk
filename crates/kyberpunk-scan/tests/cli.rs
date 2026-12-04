@@ -151,3 +151,13 @@ fn baseline() {
     );
     std::fs::remove_file(&file).unwrap();
 }
+
+#[test]
+fn explain_json() {
+    let o = run(&["explain", "--json", "KP002"]);
+    assert_eq!(o.status.code(), Some(0));
+    let v = stdout_json(&o);
+    assert_eq!(v["schema"], "kyberpunk.explain/1");
+    assert_eq!(v["id"], "KP002");
+    assert!(v["fix"].as_str().unwrap().contains("sig.sign"));
+}

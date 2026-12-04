@@ -15,7 +15,7 @@ and TLS endpoints. Pre-audit. Runs offline; only --tls touches the network.
 
 USAGE
     kyberpunk scan [OPTIONS] [PATH]...
-    kyberpunk explain RULE-OR-FINDING-ID
+    kyberpunk explain [--json] RULE-OR-FINDING-ID
     kyberpunk --help | --version
 
 SCAN OPTIONS
@@ -175,13 +175,27 @@ fn load_baseline(file: &str) -> Result<Vec<String>, String> {
 }
 
 fn explain(args: &[String]) -> ExitCode {
-    let Some(id) = args.first() else {
+    let json = args.iter().any(|a| a == "--json");
+    let Some(id) = args.iter().find(|a| !a.starts_with("--")) else {
         return usage(
             "explain takes a rule ID such as KP001, or a finding ID from `--format json`",
         );
     };
     let rule_id = id.split(':').next().unwrap_or(id);
     match rules::get(rule_id) {
+        Some(r) if json => {
+            let v = serde_json::json!({
+                "schema": "kyberpunk.explain/1",
+                "id": r.id,
+                "name": r.name,
+                "title": r.title,
+                "why": r.why,
+                "fix": r.fix,
+                "guide": "https://bjornaer.github.io/kyberpunk/migration-guide.html",
+            });
+            println!("{v:#}");
+            ExitCode::SUCCESS
+        }
         Some(r) => {
             print!("{}", rules::explain(r));
             ExitCode::SUCCESS
