@@ -5,8 +5,9 @@ author: Max Schulkin
 ---
 
 <!--
-DRAFT. Published at the v0.1 release (after Milestones 2 and 3). Every claim
-must match the code at that point. Open items are marked "TODO before publish".
+DRAFT, to be published at the v0.1 release. Every statement below matches the
+code on main as of 4 December 2026; re-check "What works today" against the
+release notes before publishing.
 -->
 
 # Your RSA keys have an expiry date. Here is how to find them.
@@ -46,26 +47,24 @@ It does three things.
 
 **Find.** One command scans source code, key and certificate files, and live TLS endpoints:
 
-<!-- TODO before publish: regenerate from examples/ with the v0.1 binary. -->
-
 ```
-$ kyberpunk scan .
-P1 private-key RSA-2048                 ./certs/server.key
-P1 code        TLS ECDHE (no X25519MLKEM768) ./gateway/main.go:11 (tls.Config CurvePreferences excludes hybrid PQ key exchange)
-P1 code        RSA                      ./orders/crypto.py:10 (call padding.OAEP, call padding.MGF1)
-P2 code        RSA                      ./orders/crypto.py:4 (call rsa.generate_private_key)
-P2 code        EC                       ./orders/crypto.py:15 (call ec.generate_private_key, call ec.SECP256R1)
-P2 code        EC                       ./orders/crypto.py:16 (key method signing_key.sign (heuristic), call ec.ECDSA)
-P3 certificate RSA-2048                 ./certs/server.crt (subject=CN=orders.internal; expires=Dec  3 23:44:01 2027 +00:00; signed with sha256WithRSAEncryption)
+$ kyberpunk scan examples/demo
+P1 private-key RSA-2048                 examples/demo/certs/server.key
+P1 code        TLS ECDHE (no X25519MLKEM768) examples/demo/gateway/main.go:11 (tls.Config CurvePreferences excludes hybrid PQ key exchange)
+P1 code        RSA                      examples/demo/orders/crypto.py:10 (call padding.OAEP, call padding.MGF1)
+P2 code        RSA                      examples/demo/orders/crypto.py:4 (call rsa.generate_private_key)
+P2 code        EC                       examples/demo/orders/crypto.py:15 (call ec.generate_private_key, call ec.SECP256R1)
+P2 code        EC                       examples/demo/orders/crypto.py:16 (key method signing_key.sign (heuristic), call ec.ECDSA)
+P3 certificate RSA-2048                 examples/demo/certs/server.crt (subject=CN=orders.internal; expires=Dec  1 14:45:54 2036 +00:00; signed with sha256WithRSAEncryption)
 
 7 quantum-vulnerable of 7 crypto assets found (P1 3, P2 3, P3 1)
 ```
 
+That is real output from a small demo service in the repository ([`examples/demo`](https://github.com/bjornaer/kyberpunk/tree/main/examples/demo)): RSA-OAEP and ECDSA in Python, a Go TLS config that turns off hybrid key exchange, and an RSA key and certificate.
+
 The output is also available as a CycloneDX Cryptography Bill of Materials (CBOM), the open standard for crypto inventories that shipped in CycloneDX 1.6 ([OWASP](https://cyclonedx.org/capabilities/cbom/)), so it plugs into tools you may already use.
 
-<!-- TODO before publish: Milestone 3 (policy profiles, risk scoring) and `kyberpunk explain` (Milestone 2) must exist for this paragraph to be true. -->
-
-**Judge.** Each finding says what it is, why it matters and what to do next. Findings get a deadline and a priority from a policy profile (NIST IR 8547, CNSA 2.0, BSI, or your own YAML). Long-lived secrets exposed to the network come first, because "harvest now, decrypt later" makes them urgent today.
+**Judge.** Each finding comes with a priority and a rule, and `kyberpunk explain` says what it is, why it matters and what to do next. P1 is anything exposed to "harvest now, decrypt later": key exchange, encryption, private keys, and TLS endpoints without hybrid key exchange. P2 is signatures and other code. P3 is certificates, which you replace at renewal. Policy profiles that attach the NIST IR 8547 (or CNSA 2.0, BSI) date to each finding are next on the list.
 
 **Replace.** A small library with an API that is hard to get wrong. Here is RSA-OAEP in Python with the `cryptography` package:
 
@@ -95,21 +94,19 @@ No padding modes, no key sizes, no nonces to manage. The ciphertext carries an a
 
 ## What I deliberately did not do
 
-<!-- TODO before publish: confirm the pinned aws-lc-rs/aws-lc-sys uses mlkem-native for ML-KEM. -->
-
 I did not write any cryptographic primitives. The maths comes from AWS-LC, a widely deployed library whose ML-KEM is backed by formally verified code from the Linux Foundation's PQ Code Package. Kyberpunk is a thin, typed layer on top.
 
 It is hybrid by default. Each key exchange combines classical X25519 with ML-KEM, and each signature combines Ed25519 with ML-DSA. An attacker has to break both. Post-quantum schemes are young, and hybrid is the cautious choice.
 
-It is not audited yet. This is v0.1. Use the scanner freely; treat the library as pre-production until the external audit planned before v1.0 is done. I would rather say that up front than have you find out later.
+It is not audited yet. Use the scanner freely; treat the library as pre-production until the external audit planned before v1.0 is done. I would rather say that up front than have you find out later.
 
 ## What works today, and what is next
 
-<!-- TODO before publish: check this list against the v0.1 release notes. -->
+The scanner reads Python, Go, Java, JavaScript/TypeScript, C/C++ and Rust code, PEM, DER and OpenSSH keys and certificates, and live TLS endpoints. It writes text, JSON, SARIF for code scanning, and a CycloneDX CBOM. A GitHub Action and a GitLab template fail a build when new RSA sneaks in, and a baseline keeps existing findings from blocking every build. The library ships for Rust and Python and is checked against NIST's known-answer tests, against OpenSSL for interoperability, and by fuzzing in CI. How well the scanner finds things is measured, not claimed: recall and precision per language on 40 real open-source repositories are published in the repository ([corpus results](https://github.com/bjornaer/kyberpunk/blob/main/corpus/RESULTS.md)).
 
-v0.1 scans Python, Go, Java, JavaScript/TypeScript, C/C++ and Rust code, PEM and DER keys and certificates, and TLS endpoints. It ships the library for Rust and Python, a GitHub Action that fails a build when new RSA sneaks in, SARIF output for code scanning, and policy profiles that map each finding to the NIST deadlines. Next up: an external audit before v1.0, then infrastructure (web servers, Kubernetes, cloud KMS and HSMs, private CAs). See the [roadmap](https://github.com/bjornaer/kyberpunk/blob/main/docs/SPEC.md#milestones-2-to-5).
+Next up: Go, Node and Java bindings, policy profiles that map each finding to the NIST deadlines, and code rewrites for the common patterns. After that, an external audit before v1.0, then infrastructure (web servers, Kubernetes, cloud KMS and HSMs, private CAs). See the [roadmap](https://github.com/bjornaer/kyberpunk/blob/main/docs/SPEC.md#milestones-2-to-5).
 
-It also works with AI coding agents. Kyberpunk ships an Agent Skill and an MCP server, so you can ask your agent to "find and replace RSA in this repo" and it will run the scanner and walk through the fixes using the migration recipes.
+It also works with AI coding agents. Kyberpunk ships an [Agent Skill](https://github.com/bjornaer/kyberpunk/blob/main/skills/migrate-to-post-quantum/SKILL.md) and an [MCP server](https://github.com/bjornaer/kyberpunk/blob/main/mcp/README.md), so you can ask your agent to "find and replace RSA in this repo" and it will run the scanner and walk through the fixes using the migration recipes.
 
 ## How you can help
 
