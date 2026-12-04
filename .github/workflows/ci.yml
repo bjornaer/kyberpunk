@@ -21,6 +21,13 @@ jobs:
       - run: cargo test --workspace --locked
       - name: C ABI test (crates/kyberpunk-ffi)
         run: crates/kyberpunk-ffi/test-c.sh
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: bindings/go/go.mod
+          cache: false
+      - name: Go binding (bindings/go, links the C ABI built above)
+        working-directory: bindings/go
+        run: go vet ./... && go test ./...
 
   python:
     runs-on: ubuntu-24.04

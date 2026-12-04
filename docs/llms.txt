@@ -2,7 +2,7 @@
 
 > Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
 
-Pre-audit. Primitives come from AWS-LC via aws-lc-rs; Kyberpunk only composes them. The scanner covers Python, Go, Java, JavaScript/TypeScript, C/C++ and Rust, key and certificate files, and TLS endpoints; the library is Rust and Python.
+Pre-audit. Primitives come from AWS-LC via aws-lc-rs; Kyberpunk only composes them. The scanner covers Python, Go, Java, JavaScript/TypeScript, C/C++ and Rust, key and certificate files, and TLS endpoints; the library is Rust, Python, Go and C.
 
 ## Start here
 
@@ -15,7 +15,7 @@ Pre-audit. Primitives come from AWS-LC via aws-lc-rs; Kyberpunk only composes th
 - [find-rsa-usage-in-codebase](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/find-rsa-usage-in-codebase.md): Find RSA and ECC in a codebase
 - [generate-cbom-cryptography-inventory](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/generate-cbom-cryptography-inventory.md): Generate a CycloneDX CBOM
 - [replace-rsa-with-post-quantum-python](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/replace-rsa-with-post-quantum-python.md): Replace RSA-OAEP in Python
-- [replace-rsa-with-post-quantum-go](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/replace-rsa-with-post-quantum-go.md): Go: find uses, fix TLS (bindings planned)
+- [replace-rsa-with-post-quantum-go](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/replace-rsa-with-post-quantum-go.md): Replace RSA in Go (kem, sig packages) and fix TLS
 - [migrate-ecdh-to-ml-kem](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/migrate-ecdh-to-ml-kem.md): Migrate ECDH to ML-KEM
 - [migrate-ecdsa-to-ml-dsa](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/migrate-ecdsa-to-ml-dsa.md): Migrate ECDSA to ML-DSA
 - [hybrid-x25519-ml-kem-example](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/hybrid-x25519-ml-kem-example.md): Hybrid X25519 + ML-KEM example (Rust, Python)
