@@ -257,3 +257,45 @@ fn c_cpp() {
     want.sort();
     assert_eq!(got, want);
 }
+
+#[test]
+fn rust() {
+    let out = Command::new(env!("CARGO_BIN_EXE_kyberpunk"))
+        .args([
+            "scan",
+            "--json",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/rust"),
+        ])
+        .output()
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let mut got: Vec<String> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| {
+            let file = f["location"]
+                .as_str()
+                .unwrap()
+                .rsplit('/')
+                .next()
+                .unwrap()
+                .to_owned();
+            format!("{file}:{} {}", f["line"], f["algorithm"].as_str().unwrap())
+        })
+        .collect();
+    got.sort();
+    let mut want = vec![
+        "crypto.rs:9 RSA",
+        "crypto.rs:10 RSA",
+        "crypto.rs:11 ECDSA",
+        "crypto.rs:12 X25519",
+        "crypto.rs:13 RSA",
+        "crypto.rs:14 X25519",
+        "crypto.rs:15 EC",
+        "crypto.rs:16 TLS ECDHE (no X25519MLKEM768)",
+        "types_only.rs:1 Ed25519",
+    ];
+    want.sort();
+    assert_eq!(got, want);
+}

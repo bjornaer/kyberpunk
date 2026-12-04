@@ -8,6 +8,7 @@ pub mod java;
 pub mod js;
 pub mod report;
 pub mod rules;
+pub mod rust;
 pub mod source;
 pub mod tls;
 
