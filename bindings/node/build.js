@@ -10,4 +10,7 @@ execFileSync('cargo', ['build', '-p', 'kyberpunk-node', '--locked', ...(release 
   stdio: 'inherit',
 });
 const name = { darwin: 'libkyberpunk_node.dylib', win32: 'kyberpunk_node.dll' }[process.platform] ?? 'libkyberpunk_node.so';
-fs.copyFileSync(path.join(root, 'target', release ? 'release' : 'debug', name), path.join(__dirname, 'kyberpunk.node'));
+const dest = path.join(__dirname, 'kyberpunk.node');
+// New file, not an overwrite: macOS kills processes that load a signed binary changed in place.
+fs.rmSync(dest, { force: true });
+fs.copyFileSync(path.join(root, 'target', release ? 'release' : 'debug', name), dest);
