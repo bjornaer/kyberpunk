@@ -63,3 +63,10 @@ types (`java.security.interfaces.RSA*`, `java.security.spec.EC*`,
 BouncyCastle `RSA*`/`EC*`/...) in files with no rule-2 use. Key material:
 a complete PEM block whose body contains base64 (headers and string
 concatenation allowed).
+
+**Limit of the Java numbers.** The Java truth was built with explicit rules
+(above) plus a hand review of every difference from the scanner, and the
+scanner was then extended to the same rules. Java's 1.000 therefore means "the
+scanner implements the stated rules on these repos", not "no Java use can be
+missed": `getInstance(variable)` with a value set elsewhere, and reflection,
+are out of scope by rule.
