@@ -1,6 +1,6 @@
 # Scanner corpus
 
-35 real open-source repos (10 Python, 10 Go, 5 Java, 5 JavaScript/TypeScript, 5 C), pinned by commit in `repos.json`.
+40 real open-source repos (10 Python, 10 Go, 5 Java, 5 JavaScript/TypeScript, 5 C, 5 Rust), pinned by commit in `repos.json`.
 flask, cobra and gorilla/mux are negative controls (no expected findings);
 requests only has test certificates. `truth/<repo>.txt` lists every expected finding; `run.py` scans the
 corpus and writes `RESULTS.md` with recall, precision and every miss and false
@@ -112,3 +112,25 @@ The C truth is the scanner's findings reviewed by hand plus an independent
 grep; review found and fixed two false-positive patterns before the numbers
 above (`NGX_ECONNRESET` matched as "EC", libssh's own `ssh_dh_*`) and two
 misses (`"DHX"` and `MBEDTLS_PK_RSA_ALT`). The Java caveat applies.
+
+## Rust
+
+Rule 2 for Rust: calls and ALL_CAPS constants whose path, after expanding
+`use` (including `as`, nested lists, `self`, globs and a leading `::`),
+starts with an algorithm crate: `rsa`, `p256`/`p384`/`p521`/`k256`, `ecdsa`,
+`ed25519-dalek`, `x25519-dalek`, `curve25519-dalek`, `dsa`, `ssh-key` key
+types, `ring` / `aws-lc-rs` algorithm names (also through a project's own
+re-export module such as rcgen's `ring_like`), `openssl::{rsa,ec,ecdsa,dh,dsa,pkey}`,
+`sodiumoxide`; `set_groups_list` without X25519MLKEM768. The same rule is
+applied inside macro arguments and `macro_rules!` bodies, which tree-sitter
+leaves unparsed. Not uses: type positions, patterns, function references
+passed as values, a project's own constants that reuse ring's names (rcgen
+defines its own `RSA_PKCS1_SHA256`), a local `mod rsa` shadowing the crate,
+code in comments. Rule 4: `use` of a vulnerable item that the file never
+calls.
+
+Review of the first pass found two false-positive patterns (jsonwebtoken's own
+`mod rsa`/`mod ecdsa`, russh's test helper `fn ed25519()`) and six gaps
+(re-exported ring modules, types before a method call, ssh-key, macro
+arguments, `::rsa` paths, glob re-exports), all fixed before the numbers
+were recorded. The Java caveat applies.

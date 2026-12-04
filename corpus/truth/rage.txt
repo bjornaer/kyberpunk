@@ -1,0 +1,33 @@
+# key/cert material: every file with a complete PEM block whose body contains base64
+age/src/ssh/identity.rs
+age/tests/testdata/empty_recipient_body_key.txt
+
+# code: scanner findings reviewed by hand, plus an independent grep (rules in corpus/README.md, Rust)
+age/src/native/pq.rs:174
+age/src/native/pq.rs:177
+age/src/native/tag.rs:168
+age/src/native/tag.rs:69
+age/src/native/tag.rs:74
+age/src/native/x25519.rs:235
+age/src/native/x25519.rs:346
+age/src/native/x25519.rs:349
+age/src/native/x25519.rs:88
+age/src/ssh.rs:274
+age/src/ssh.rs:290
+age/src/ssh.rs:373
+age/src/ssh.rs:533
+age/src/ssh.rs:536
+age/src/ssh.rs:563
+age/src/ssh/identity.rs:114
+age/src/ssh/identity.rs:116
+age/src/ssh/identity.rs:125
+age/src/ssh/identity.rs:127
+age/src/ssh/identity.rs:349
+age/src/ssh/identity.rs:78
+age/src/ssh/recipient.rs:167
+age/src/ssh/recipient.rs:183
+age/src/ssh/recipient.rs:193
+age/src/ssh/recipient.rs:295
+age/src/ssh/recipient.rs:309
+age/src/ssh/recipient.rs:310
+age/src/ssh/recipient.rs:7

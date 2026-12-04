@@ -20,3 +20,15 @@ fn run(pk: &RsaPublicKey, ctx: &mut openssl::ssl::SslContextBuilder) {
     ctx.set_groups_list("X25519MLKEM768:X25519").unwrap();
     let s = "rsa::RsaPrivateKey::new";
 }
+
+mod ecdsa {
+    pub struct Es256Signer;
+    impl Es256Signer { pub fn new() -> Self { Es256Signer } }
+}
+
+fn ed25519() {}
+
+fn local_names() {
+    let s = ecdsa::Es256Signer::new();
+    ed25519();
+}

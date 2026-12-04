@@ -11,7 +11,8 @@ use crate::Finding;
 
 /// Full path -> (algorithm, verb). "encrypt"/"exchange" make it P1.
 fn classify(path: &str) -> Option<(&'static str, &'static str)> {
-    let segs: Vec<&str> = path.split("::").collect();
+    // `::rsa::X` names the crate explicitly (used next to a local `mod rsa`).
+    let segs: Vec<&str> = path.trim_start_matches("::").split("::").collect();
     let any = |f: &dyn Fn(&str) -> bool| segs.iter().any(|s| f(s));
     if any(&|s| {
         let u = s.to_ascii_uppercase();
@@ -23,9 +24,9 @@ fn classify(path: &str) -> Option<(&'static str, &'static str)> {
         let l = s.to_ascii_lowercase();
         l.contains("oaep") || l.contains("encrypt") || l.contains("decrypt")
     });
-    let rsa = |_| Some(("RSA", if encrypt { "encrypt" } else { "call" }));
+    let rsa = Some(("RSA", if encrypt { "encrypt" } else { "call" }));
     match segs[0] {
-        "rsa" => rsa(()),
+        "rsa" => rsa,
         "p256" | "p384" | "p521" | "p224" | "k256" | "sm2" | "bign256" => {
             let curve = match segs[0] {
                 "p256" => "EC P-256",
@@ -48,31 +49,23 @@ fn classify(path: &str) -> Option<(&'static str, &'static str)> {
         "x25519_dalek" => Some(("X25519", "key exchange")),
         "curve25519_dalek" => Some(("Curve25519", "call")),
         "dsa" => Some(("DSA", "sign")),
-        "ring" | "aws_lc_rs" => {
-            let last = *segs.last()?;
-            let u = last.to_ascii_uppercase();
-            if u.starts_with("RSA") || last.starts_with("Rsa") || u.starts_with("OAEP") {
-                rsa(())
-            } else if u.starts_with("ECDSA") || last.starts_with("Ecdsa") {
-                Some(("ECDSA", "sign"))
-            } else if u.starts_with("ECDH") {
-                Some(("ECDH", "key exchange"))
-            } else if u == "X25519" {
-                Some(("X25519", "key exchange"))
-            } else if u.starts_with("ED25519") {
-                Some(("Ed25519", "sign"))
-            } else {
-                None
-            }
+        "ring" | "aws_lc_rs" | "ssh_key" => ring_like(&segs, rsa),
+        // A project's own re-export of ring / aws-lc-rs (rcgen's `ring_like`).
+        "crate" | "self" | "super"
+            if segs
+                .iter()
+                .any(|s| matches!(*s, "signature" | "agreement" | "rsa")) =>
+        {
+            ring_like(&segs, rsa)
         }
         "openssl" => match segs.get(1).copied()? {
-            "rsa" => rsa(()),
+            "rsa" => rsa,
             "ec" => Some(("EC", "call")),
             "ecdsa" => Some(("ECDSA", "sign")),
             "dh" => Some(("DH", "key exchange")),
             "dsa" => Some(("DSA", "sign")),
             "pkey" => match *segs.last()? {
-                "RSA" | "RSA_PSS" => rsa(()),
+                "RSA" | "RSA_PSS" => rsa,
                 "EC" => Some(("EC", "call")),
                 "ED25519" | "ED448" => Some(("EdDSA", "sign")),
                 "X25519" | "X448" => Some(("X25519", "key exchange")),
@@ -93,6 +86,32 @@ fn classify(path: &str) -> Option<(&'static str, &'static str)> {
         }
         _ => None,
     }
+}
+
+/// ring / aws-lc-rs / ssh-key names, checked from the last segment back:
+/// RSA_PKCS1_SHA256, EcdsaKeyPair::from_pkcs8, rsa::PublicKey::from_der, X25519.
+fn ring_like(
+    segs: &[&str],
+    rsa: Option<(&'static str, &'static str)>,
+) -> Option<(&'static str, &'static str)> {
+    segs.iter().rev().find_map(|seg| {
+        let u = seg.to_ascii_uppercase();
+        if u.starts_with("RSA") || u.starts_with("OAEP") {
+            rsa
+        } else if u.starts_with("ECDSA") {
+            Some(("ECDSA", "sign"))
+        } else if u.starts_with("ECDH") {
+            Some(("ECDH", "key exchange"))
+        } else if u == "X25519" {
+            Some(("X25519", "key exchange"))
+        } else if u.starts_with("ED25519") {
+            Some(("Ed25519", "sign"))
+        } else if u.starts_with("DSA") {
+            Some(("DSA", "sign"))
+        } else {
+            None
+        }
+    })
 }
 
 /// `a::{b, c::d as e, f::*}` -> [(local name, full path)]; globs map "*".
@@ -164,6 +183,7 @@ pub fn scan(path: &Path, src: &[u8]) -> Vec<Finding> {
         path,
         src,
         uses: Vec::new(),
+        mods: Vec::new(),
         out: Vec::new(),
     };
     s.collect_uses(tree.root_node());
@@ -204,6 +224,8 @@ struct Scan<'a> {
     path: &'a Path,
     src: &'a [u8],
     uses: Vec<Use>,
+    /// `mod rsa;` in this file shadows the `rsa` crate.
+    mods: Vec<String>,
     out: Vec<Finding>,
 }
 
@@ -216,23 +238,25 @@ impl Scan<'_> {
     }
 
     fn collect_uses(&mut self, n: Node) {
+        if n.kind() == "mod_item"
+            && let Some(name) = n.child_by_field_name("name")
+        {
+            self.mods.push(self.text(name));
+        }
         if n.kind() == "use_declaration" {
             if let Some(arg) = n.child_by_field_name("argument") {
                 let mut pairs = Vec::new();
                 expand("", arg, self.src, &mut pairs);
                 let line = n.start_position().row + 1;
                 for (local, full) in pairs {
-                    if classify(&full).is_some()
-                        || ["rsa", "ring", "aws_lc_rs", "openssl", "sodiumoxide"]
-                            .contains(&crate_of(&full).as_str())
-                    {
-                        self.uses.push(Use {
-                            local,
-                            full,
-                            line,
-                            used: false,
-                        });
-                    }
+                    // Keep every binding: `use x::signature::{self}` matters for
+                    // resolving `signature::ECDSA_*` even though it classifies as nothing.
+                    self.uses.push(Use {
+                        local,
+                        full,
+                        line,
+                        used: false,
+                    });
                 }
             }
             return;
@@ -260,6 +284,21 @@ impl Scan<'_> {
             u.used = true;
             return join(&u.full);
         }
+        // `pub use ring::*;` (rcgen's ring_like): try each glob-imported crate.
+        let globbed = self
+            .uses
+            .iter_mut()
+            .filter(|u| u.local == "*")
+            .find(|u| classify(&format!("{}::{path}", u.full)).is_some());
+        if let Some(u) = globbed {
+            u.used = true;
+            return format!("{}::{path}", u.full);
+        }
+        // Not imported: a bare name is a local fn/const, and a root that is a
+        // local module shadows the crate of the same name.
+        if rest.is_empty() || self.mods.iter().any(|m| m == first) {
+            return format!("local::{path}");
+        }
         path.to_owned()
     }
 
@@ -267,6 +306,35 @@ impl Scan<'_> {
         let line = n.start_position().row + 1;
         match n.kind() {
             "use_declaration" | "attribute_item" => return,
+            // Macro arguments and macro_rules bodies are unparsed tokens.
+            "token_tree" => {
+                let t = n.utf8_text(self.src).unwrap_or("").to_owned();
+                for (p, call, at) in token_paths(&t) {
+                    // Same rule as outside macros: calls and ALL_CAPS constants only.
+                    let last = p.rsplit("::").next().unwrap_or("");
+                    let constant = last.len() > 1
+                        && last
+                            .chars()
+                            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
+                    if !call && !constant {
+                        continue;
+                    }
+                    let full = self.resolve(&p);
+                    if full.contains("::")
+                        && !full.starts_with("local::")
+                        && let Some((alg, verb)) = classify(&full)
+                    {
+                        let l = line + t.chars().take(at).filter(|&c| c == '\n').count();
+                        self.out.push(finding(
+                            self.path,
+                            l,
+                            alg,
+                            format!("{verb}: {full} (in macro)"),
+                        ));
+                    }
+                }
+                return;
+            }
             "call_expression" => {
                 let f = n.child_by_field_name("function");
                 let f = f.map(|f| {
@@ -340,6 +408,44 @@ impl Scan<'_> {
             }
         }
     }
+}
+
+/// `a::b::C` paths in raw macro tokens, and whether each is called (`(` follows).
+fn token_paths(t: &str) -> Vec<(String, bool, usize)> {
+    let is_id = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let chars: Vec<char> = t.chars().collect();
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut i = 0;
+    while i <= chars.len() {
+        let c = chars.get(i).copied().unwrap_or(' ');
+        if is_id(c) {
+            cur.push(c);
+        } else if c == ':' && chars.get(i + 1) == Some(&':') && !cur.is_empty() {
+            i += 1;
+            cur.push_str("::");
+        } else {
+            let bare_const = !cur.contains("::")
+                && cur.len() > 1
+                && cur.starts_with(|c: char| c.is_ascii_uppercase())
+                && cur
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
+            if (cur.contains("::") || bare_const)
+                && !cur.ends_with("::")
+                && !cur.starts_with(|c: char| c.is_ascii_digit())
+            {
+                let call = chars[i.min(chars.len())..]
+                    .iter()
+                    .find(|c| !c.is_whitespace())
+                    == Some(&'(');
+                out.push((cur.clone(), call, i - cur.chars().count()));
+            }
+            cur.clear();
+        }
+        i += 1;
+    }
+    out
 }
 
 fn is_call_function(n: Node) -> bool {
