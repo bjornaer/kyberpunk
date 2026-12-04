@@ -1,0 +1,16 @@
+# key/cert material: every file with a complete PEM block whose body contains base64
+
+# code: scanner findings reviewed by hand, plus misses from an independent grep (rules in corpus/README.md, C/C++)
+src/core/ngx_proxy_protocol.c:979
+src/core/ngx_proxy_protocol.c:980
+src/core/ngx_proxy_protocol.c:981
+src/core/ngx_proxy_protocol.c:986
+src/core/ngx_proxy_protocol.c:990
+src/event/ngx_event_openssl.c:1608
+src/event/ngx_event_openssl.c:1616
+src/event/ngx_event_openssl.c:1619
+src/event/ngx_event_openssl.c:1624
+src/event/ngx_event_openssl.c:1643
+src/event/ngx_event_openssl.c:1825
+src/event/ngx_event_openssl.c:1836
+src/event/ngx_event_openssl.h:23

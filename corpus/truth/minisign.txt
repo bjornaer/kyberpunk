@@ -1,0 +1,11 @@
+# key/cert material: every file with a complete PEM block whose body contains base64
+README.md
+cosign.pub
+
+# code: scanner findings reviewed by hand, plus misses from an independent grep (rules in corpus/README.md, C/C++)
+src/minisign.c:530
+src/minisign.c:543
+src/minisign.c:621
+src/minisign.c:646
+src/minisign.c:654
+src/minisign.c:741

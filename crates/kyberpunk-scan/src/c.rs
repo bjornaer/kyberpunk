@@ -31,10 +31,35 @@ const IDENTS: &[(&str, &str, &str)] = &[
     ("NID_ED448", "Ed448", "key"),
     ("NID_rsaEncryption", "RSA", "key"),
     ("MBEDTLS_PK_RSA", "RSA", "key"),
+    ("MBEDTLS_PK_RSA_ALT", "RSA", "key"),
     ("MBEDTLS_PK_ECKEY", "EC", "key"),
     ("MBEDTLS_PK_ECKEY_DH", "ECDH", "key exchange"),
     ("MBEDTLS_PK_ECDSA", "ECDSA", "key"),
+    ("GCRY_PK_RSA", "RSA", "key"),
+    ("GCRY_PK_ECC", "EC", "key"),
+    ("GCRY_PK_ECDSA", "ECDSA", "key"),
+    ("GCRY_PK_ECDH", "ECDH", "key exchange"),
+    ("GCRY_PK_DSA", "DSA", "key"),
+    ("GCRY_PK_EDDSA", "EdDSA", "key"),
 ];
+
+/// libgcrypt names the algorithm inside s-expression strings.
+fn gcry_sexp_alg(s: &str) -> Option<&'static str> {
+    let s = s.to_ascii_lowercase();
+    [
+        ("(rsa", "RSA"),
+        ("(ecdsa", "ECDSA"),
+        ("(ecdh", "ECDH"),
+        ("ed25519", "Ed25519"),
+        ("curve25519", "X25519"),
+        ("(ecc", "EC"),
+        ("nistp", "EC"),
+        ("(dsa", "DSA"),
+    ]
+    .iter()
+    .find(|(p, _)| s.contains(p))
+    .map(|(_, a)| *a)
+}
 
 /// Headers whose only purpose is one quantum-vulnerable algorithm.
 const HEADERS: &[(&str, &str)] = &[
@@ -55,6 +80,7 @@ const HEADERS: &[(&str, &str)] = &[
     ("wolfssl/wolfcrypt/curve25519.h", "X25519"),
     ("wolfssl/wolfcrypt/dh.h", "DH"),
 ];
+// libgcrypt has one header (gcrypt.h) for everything, so no header rule.
 
 const GROUP_LISTS: &[&str] = &[
     "SSL_CTX_set1_groups_list",
@@ -120,23 +146,30 @@ fn func(name: &str) -> Option<(&'static str, &'static str)> {
     // OpenSSL / BoringSSL: an underscore-separated token names the algorithm
     // (RSA_new, PEM_read_bio_RSAPrivateKey, EC_KEY_new_by_curve_name, SSL_CTX_set_tmp_dh).
     let tokens: Vec<&str> = name.split('_').collect();
-    let has = |p: &str| {
-        tokens.iter().any(|t| {
-            *t == p
-                || (t.starts_with(p) && t[p.len()..].starts_with(|c: char| c.is_ascii_uppercase()))
-        })
-    };
-    if has("ECDH") {
+    // Exact tokens only: a prefix match would hit NGX_ECONNRESET, OSSL_ECHSTORE.
+    let has = |list: &[&str]| tokens.iter().any(|t| list.contains(t));
+    if has(&["ECDH"]) {
         Some(("ECDH", "key exchange"))
-    } else if has("ECDSA") {
+    } else if has(&["ECDSA"]) {
         Some(("ECDSA", "sign"))
-    } else if has("RSA") {
+    } else if has(&["RSA", "RSAPrivateKey", "RSAPublicKey", "RSAPSS"]) {
         enc("RSA")
-    } else if has("EC") {
+    } else if has(&[
+        "EC",
+        "ECC",
+        "ECPrivateKey",
+        "ECPublicKey",
+        "ECParameters",
+        "ECPKParameters",
+    ]) {
         Some(("EC", "call"))
-    } else if has("DSA") {
+    } else if has(&["DSA", "DSAPrivateKey", "DSAPublicKey", "DSAparams"]) {
         Some(("DSA", "sign"))
-    } else if has("DH") || tokens.contains(&"dh") || has("DHparams") {
+    } else if has(&["DH", "DHparams", "DHxparams"])
+        || (name.starts_with("SSL_") && tokens.contains(&"dh"))
+    {
+        // lowercase `dh` only in OpenSSL's SSL_* API (SSL_CTX_set_tmp_dh), not
+        // in a project's own ssh_dh_* / tls_ctx_load_dh_params wrappers
         Some(("DH", "key exchange"))
     } else {
         None
@@ -206,6 +239,16 @@ fn walk(n: Node, src: &[u8], path: &Path, out: &mut Vec<Finding>, headers: &mut 
                     ));
                 }
             } else if let Some(alg) = name
+                .starts_with("gcry_sexp_")
+                .then(|| {
+                    first_string(args, src)
+                        .iter()
+                        .find_map(|s| gcry_sexp_alg(s))
+                })
+                .flatten()
+            {
+                out.push(finding(path, n, alg, format!("call: {name}")));
+            } else if let Some(alg) = name
                 .starts_with("EVP_PKEY")
                 .then(|| {
                     first_string(args, src)
@@ -227,13 +270,15 @@ fn walk(n: Node, src: &[u8], path: &Path, out: &mut Vec<Finding>, headers: &mut 
                 .find(|(i, _, _)| *i == id)
                 .map(|(_, a, v)| (*a, *v))
                 .or_else(|| {
-                    id.strip_prefix("MBEDTLS_ECP_DP_").map(|c| {
-                        if c.starts_with("CURVE25519") {
-                            ("X25519", "key exchange")
-                        } else {
-                            ("EC", "curve")
-                        }
-                    })
+                    id.strip_prefix("MBEDTLS_ECP_DP_")
+                        .filter(|c| *c != "NONE")
+                        .map(|c| {
+                            if c.starts_with("CURVE25519") {
+                                ("X25519", "key exchange")
+                            } else {
+                                ("EC", "curve")
+                            }
+                        })
                 });
             if let Some((alg, verb)) = hit {
                 out.push(finding(path, n, alg, format!("{verb}: {id}")));

@@ -178,5 +178,35 @@
   "url": "https://github.com/expressjs/express",
   "commit": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
   "lang": "js"
+ },
+ {
+  "name": "minisign",
+  "url": "https://github.com/jedisct1/minisign",
+  "commit": "b6de4fe31b4c519887cef8b080eb1816b18795ae",
+  "lang": "c"
+ },
+ {
+  "name": "nginx",
+  "url": "https://github.com/nginx/nginx",
+  "commit": "e76b6746c92d8b1167f361977032d123f8f92393",
+  "lang": "c"
+ },
+ {
+  "name": "libssh",
+  "url": "https://github.com/libssh/libssh-mirror",
+  "commit": "c008a85fc970bd2f1eaab1cb742e48a48532eaeb",
+  "lang": "c"
+ },
+ {
+  "name": "openvpn",
+  "url": "https://github.com/OpenVPN/openvpn",
+  "commit": "d8da832e5bd899b7be59b95f1db511d70b492cfb",
+  "lang": "c"
+ },
+ {
+  "name": "cjson",
+  "url": "https://github.com/DaveGamble/cJSON",
+  "commit": "6d9f2443ab071f86e5d9b43025a40929ec41c46c",
+  "lang": "c"
  }
 ]
