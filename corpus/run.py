@@ -3,6 +3,10 @@
 
     python3 corpus/run.py            # clone/update cache, scan, write corpus/RESULTS.md
     python3 corpus/run.py --draft X  # print scanner findings for repo X (labelling aid)
+    python3 corpus/run.py --strict   # also exit 1 if there is any miss or false positive
+
+CI runs it without --strict and fails if RESULTS.md changed: every change in
+recall or precision has to be committed with the code that caused it.
 
 truth/<name>.txt holds one expected finding per line: `path:line` for code,
 `path` for key/cert files. `#` starts a comment. A repo with no truth file is
@@ -104,7 +108,7 @@ def main():
     ]
     (HERE / "RESULTS.md").write_text("\n".join(out))
     print("\n".join(out[4:5]))
-    sys.exit(1 if miss or fp else 0)
+    sys.exit(1 if "--strict" in sys.argv and (miss or fp) else 0)
 
 
 if __name__ == "__main__":
