@@ -1,0 +1,39 @@
+# Kyberpunk post-quantum readiness check for GitLab CI.
+#
+# Kyberpunk finds RSA and elliptic-curve cryptography in your code and
+# infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
+#
+# Usage, in your .gitlab-ci.yml:
+#
+#   include:
+#     - remote: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/templates/gitlab/kyberpunk.gitlab-ci.yml
+#   variables:
+#     KYBERPUNK_BASELINE: .kyberpunk-baseline.json   # optional
+#
+# The job fails when it finds quantum-vulnerable crypto that is not in the
+# baseline. Create a baseline with: kyberpunk scan --json . > .kyberpunk-baseline.json
+
+kyberpunk:
+  stage: test
+  image: ${KYBERPUNK_RUST_IMAGE}
+  variables:
+    KYBERPUNK_RUST_IMAGE: "rust:1-bookworm"
+    KYBERPUNK_BRANCH: "main"     # pin a tag here once releases exist
+    KYBERPUNK_PATH: "."
+    KYBERPUNK_BASELINE: ""
+    CARGO_HOME: "${CI_PROJECT_DIR}/.cargo-kyberpunk"
+  cache:
+    key: kyberpunk-${KYBERPUNK_BRANCH}
+    paths: [.cargo-kyberpunk/bin]
+  script:
+    - test -x .cargo-kyberpunk/bin/kyberpunk || cargo install --locked --git https://github.com/bjornaer/kyberpunk --branch "$KYBERPUNK_BRANCH" kyberpunk-scan
+    - export PATH="$CARGO_HOME/bin:$PATH"
+    - set +e
+    - kyberpunk scan --json --cbom kyberpunk-cbom.json ${KYBERPUNK_BASELINE:+--baseline "$KYBERPUNK_BASELINE"} "$KYBERPUNK_PATH" > kyberpunk.json; code=$?
+    - kyberpunk scan ${KYBERPUNK_BASELINE:+--baseline "$KYBERPUNK_BASELINE"} "$KYBERPUNK_PATH"
+    - set -e
+    - 'if [ "$code" -eq 1 ]; then echo "New quantum-vulnerable crypto found. Run: kyberpunk explain <rule>"; fi'
+    - exit "$code"
+  artifacts:
+    when: always
+    paths: [kyberpunk.json, kyberpunk-cbom.json]

@@ -119,3 +119,35 @@ fn explain_rule_and_finding_id() {
         .to_owned();
     assert_eq!(run(&["explain", &id]).status.code(), Some(0), "{id}");
 }
+
+#[test]
+fn baseline() {
+    let app = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/src/app.py");
+    let file = std::env::temp_dir().join(format!("kp-baseline-{}.json", std::process::id()));
+    std::fs::write(&file, run(&["scan", "--json", app]).stdout).unwrap();
+    let b = file.to_str().unwrap();
+
+    let same = run(&["scan", "--baseline", b, app]);
+    assert_eq!(same.status.code(), Some(0), "unchanged tree passes");
+    assert!(
+        String::from_utf8(same.stdout)
+            .unwrap()
+            .contains("[baseline]")
+    );
+
+    let more = run(&["scan", "--json", "--baseline", b, SRC]);
+    assert_eq!(more.status.code(), Some(1), "main.go findings are new");
+    let v = stdout_json(&more);
+    let f = v["findings"].as_array().unwrap();
+    assert!(f.iter().any(|f| f["baseline"] == true) && f.iter().any(|f| f["baseline"] == false));
+
+    std::fs::write(&file, "not json").unwrap();
+    let bad = run(&["scan", "--baseline", b, app]);
+    assert_eq!(bad.status.code(), Some(2));
+    assert!(
+        String::from_utf8(bad.stderr)
+            .unwrap()
+            .contains("Create one with")
+    );
+    std::fs::remove_file(&file).unwrap();
+}

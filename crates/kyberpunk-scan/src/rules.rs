@@ -98,6 +98,18 @@ impl Finding {
         get(id).expect("rule table covers every id")
     }
 
+    /// Identity for `--baseline` matching: ignores the line number so moving
+    /// code around doesn't make an old finding look new.
+    pub fn baseline_key(&self) -> String {
+        format!(
+            "{}|{}|{}|{}",
+            self.rule().id,
+            self.location,
+            self.algorithm,
+            self.detail
+        )
+    }
+
     /// `RULE:location[:line]`, stable across runs on the same tree.
     pub fn id(&self) -> String {
         match self.line {

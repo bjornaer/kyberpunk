@@ -17,6 +17,8 @@ pub struct Finding {
     pub algorithm: String,
     pub vulnerable: bool,
     pub detail: String,
+    /// Present in the `--baseline` file: reported, but doesn't fail the scan.
+    pub baseline: bool,
 }
 
 impl Finding {

@@ -1,0 +1,81 @@
+name: Post-quantum readiness check
+description: >-
+  Kyberpunk finds RSA and elliptic-curve cryptography in your code and
+  infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
+  Scans the repository, uploads SARIF to code scanning, and fails on new findings.
+author: bjornaer
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  path:
+    description: Directory or file to scan, relative to the workspace.
+    default: "."
+  baseline:
+    description: >-
+      Path to an earlier `kyberpunk scan --json` output. Findings in it are
+      reported but don't fail the build. Leave empty to fail on every finding.
+    default: ""
+  fail-on:
+    description: "`findings` (default): fail on vulnerable findings not in the baseline. `never`: report only."
+    default: findings
+  upload-sarif:
+    description: "Upload results to GitHub code scanning (needs `security-events: write`)."
+    default: "true"
+
+outputs:
+  exit-code:
+    description: Scanner exit code (0 clean, 1 findings, 2 usage error, 3 internal error).
+    value: ${{ steps.scan.outputs.exit-code }}
+  sarif:
+    description: Path of the SARIF file.
+    value: ${{ steps.scan.outputs.sarif }}
+
+runs:
+  using: composite
+  steps:
+    # No release binaries before v0.1: build the scanner from this action's commit.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/kyberpunk-bin
+        key: kyberpunk-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/Cargo.lock', github.action_path)) }}-${{ github.action_ref || github.sha }}
+    - name: Build kyberpunk
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        BIN_ROOT: ${{ runner.temp }}/kyberpunk-bin
+      run: |
+        if [ ! -x "$BIN_ROOT/bin/kyberpunk" ]; then
+          cargo install --locked --path "$ACTION_PATH/crates/kyberpunk-scan" --root "$BIN_ROOT"
+        fi
+        echo "$BIN_ROOT/bin" >> "$GITHUB_PATH"
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        SCAN_PATH: ${{ inputs.path }}
+        BASELINE: ${{ inputs.baseline }}
+        SARIF: ${{ runner.temp }}/kyberpunk.sarif
+      run: |
+        args=(scan --format sarif)
+        if [ -n "$BASELINE" ]; then args+=(--baseline "$BASELINE"); fi
+        set +e
+        kyberpunk "${args[@]}" "$SCAN_PATH" > "$SARIF"
+        code=$?
+        set -e
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        echo "sarif=$SARIF" >> "$GITHUB_OUTPUT"
+        { echo '```'; kyberpunk scan ${BASELINE:+--baseline "$BASELINE"} "$SCAN_PATH"; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+        if [ "$code" -ge 2 ]; then exit "$code"; fi
+    - if: inputs.upload-sarif == 'true'
+      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      with:
+        sarif_file: ${{ steps.scan.outputs.sarif }}
+        category: kyberpunk
+    - name: Fail on new quantum-vulnerable findings
+      if: inputs.fail-on == 'findings' && steps.scan.outputs.exit-code == '1'
+      shell: bash
+      run: |
+        echo "::error::New quantum-vulnerable cryptography found. See the job summary or code scanning; run 'kyberpunk explain <rule>' for fixes."
+        exit 1

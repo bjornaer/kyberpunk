@@ -91,3 +91,29 @@ jobs:
         with:
           name: fuzz-artifacts
           path: fuzz/artifacts/
+
+  action:
+    # Self-test of action.yml on examples/ (no SARIF upload).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup update stable --no-self-update && rustup default stable
+      - id: plain
+        uses: ./
+        with:
+          path: examples
+          upload-sarif: "false"
+          fail-on: never
+      - name: Findings without a baseline give exit code 1 and a SARIF file
+        run: test "${{ steps.plain.outputs.exit-code }}" = 1 && test -s "${{ steps.plain.outputs.sarif }}"
+      - run: kyberpunk scan --json examples > "$RUNNER_TEMP/baseline.json" || test $? = 1
+      - id: baselined
+        uses: ./
+        with:
+          path: examples
+          baseline: ${{ runner.temp }}/baseline.json
+          upload-sarif: "false"
+      - name: Same tree against its own baseline passes
+        run: test "${{ steps.baselined.outputs.exit-code }}" = 0

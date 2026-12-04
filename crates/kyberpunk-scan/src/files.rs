@@ -71,6 +71,7 @@ pub fn object(location: &str, label: &str, der: &[u8]) -> Option<Finding> {
         algorithm,
         vulnerable,
         detail,
+        baseline: false,
     };
     if label == "OPENSSH PRIVATE KEY" {
         return Some(f("private-key", ssh_key_type(der), String::new()));

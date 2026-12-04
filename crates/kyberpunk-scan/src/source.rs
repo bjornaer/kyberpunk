@@ -128,6 +128,7 @@ fn finding(path: &Path, line: usize, alg: &str, detail: String) -> Finding {
         algorithm: alg.to_owned(),
         vulnerable: true,
         detail,
+        baseline: false,
     }
 }
 
