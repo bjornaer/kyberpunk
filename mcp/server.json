@@ -1,0 +1,32 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.bjornaer/kyberpunk",
+  "title": "Kyberpunk",
+  "description": "Finds RSA and elliptic-curve crypto in code and replaces it with hybrid post-quantum ML-KEM, ML-DSA.",
+  "version": "0.0.1",
+  "repository": {
+    "url": "https://github.com/bjornaer/kyberpunk",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "websiteUrl": "https://bjornaer.github.io/kyberpunk/",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "kyberpunk-mcp",
+      "version": "0.0.1",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "KYBERPUNK_BIN",
+          "description": "Path to the kyberpunk binary, if it is not on PATH",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}
