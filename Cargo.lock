@@ -244,6 +244,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kyberpunk-ffi"
+version = "0.1.0"
+dependencies = [
+ "kyberpunk",
+ "zeroize",
+]
+
+[[package]]
 name = "kyberpunk-py"
 version = "0.1.0"
 dependencies = [
