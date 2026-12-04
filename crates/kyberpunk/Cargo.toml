@@ -3,9 +3,13 @@ name = "kyberpunk"
 version = "0.0.1"
 edition = "2024"
 license = "Apache-2.0"
+homepage = "https://bjornaer.github.io/kyberpunk/"
 repository = "https://github.com/bjornaer/kyberpunk"
+documentation = "https://bjornaer.github.io/kyberpunk/"
+keywords = ["post-quantum", "pqc", "ml-kem", "ml-dsa", "cryptography"]
+categories = ["cryptography"]
 readme = "README.md"
-description = "Hybrid post-quantum seal/open and sign/verify over vetted backends (pre-audit)"
+description = "Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA)."
 
 [dependencies]
 aws-lc-rs = "=1.19.0"

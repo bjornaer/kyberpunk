@@ -1,0 +1,1338 @@
+# Kyberpunk (full documentation)
+
+> Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/README.md
+
+# Kyberpunk
+
+Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
+
+**Status: pre-audit.** Use the scanner freely. Treat the library as pre-production until the external audit planned before v1.0 is complete. Kyberpunk does not implement cryptographic primitives: they come from [AWS-LC](https://github.com/aws/aws-lc) through [aws-lc-rs](https://github.com/aws/aws-lc-rs). Other backends are planned.
+
+## Quickstart
+
+```
+cargo install --locked --git https://github.com/bjornaer/kyberpunk kyberpunk-scan
+kyberpunk scan examples/demo
+```
+
+Output (real, from [`examples/demo`](examples/demo)):
+
+```
+P1 private-key RSA-2048                 ./certs/server.key
+P1 code        TLS ECDHE (no X25519MLKEM768) ./gateway/main.go:11 (tls.Config CurvePreferences excludes hybrid PQ key exchange)
+P1 code        RSA                      ./orders/crypto.py:10 (call padding.OAEP, call padding.MGF1)
+P2 code        RSA                      ./orders/crypto.py:4 (call rsa.generate_private_key)
+P2 code        EC                       ./orders/crypto.py:15 (call ec.generate_private_key, call ec.SECP256R1)
+P2 code        EC                       ./orders/crypto.py:16 (key method signing_key.sign (heuristic), call ec.ECDSA)
+P3 certificate RSA-2048                 ./certs/server.crt (subject=CN=orders.internal; expires=Dec  1 14:45:54 2036 +00:00; signed with sha256WithRSAEncryption)
+
+7 quantum-vulnerable of 7 crypto assets found (P1 3, P2 3, P3 1)
+```
+
+<!-- Demo GIF placeholder: docs/assets/scan-demo.gif (to be recorded). -->
+
+Until v0.1 there are no release binaries; `cargo install` builds from source and needs Rust 1.88 or later.
+
+## What it does
+
+**Find.** `kyberpunk scan` inventories RSA, ECDSA, ECDH, EdDSA, DSA and DH in:
+
+- source code: Python, Go, Java, JavaScript/TypeScript, C/C++ and Rust, through the common crypto APIs of each language;
+- key and certificate files: PEM (including keys embedded in source strings), DER and OpenSSH, with algorithm, key size and expiry;
+- live TLS endpoints (`--tls host:443`): whether they offer the hybrid key exchange X25519MLKEM768, and what the certificate chain uses.
+
+Output formats: text, JSON (`--json`), SARIF 2.1.0 (`--format sarif`) and a CycloneDX 1.6 cryptography bill of materials (`--cbom FILE`). The scanner runs offline; only `--tls` opens network connections, and only to the hosts you name. Recall and precision per language are measured on a corpus of 40 real repositories, see [`corpus/RESULTS.md`](corpus/RESULTS.md).
+
+**Judge.** Each finding has a rule ID and a priority: P1 for anything exposed to "harvest now, decrypt later" (key exchange, encryption, private keys, endpoints without hybrid TLS), P2 for signatures and other code, P3 for certificates and public keys. `kyberpunk explain KP001` prints why a rule matters and how to fix it. Planned: policy profiles that map each finding to the NIST IR 8547, CNSA 2.0 or BSI deadlines, and risk scoring by data lifetime and exposure.
+
+**Replace.** A small library, in Rust and Python, whose default is hybrid: X25519 + ML-KEM-768 for encryption, ML-DSA-65 + Ed25519 for signatures. Keys are typed, nonces and randomness are never caller-supplied, and every key, ciphertext and signature carries a format version and algorithm ID ([formats](docs/FORMAT.md)). Planned: Go, Node and Java (JCA) bindings, and codemods that rewrite common patterns.
+
+## Before and after
+
+RSA-OAEP with the `cryptography` package:
+
+```python
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+oaep = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None)
+key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+ct = key.public_key().encrypt(secret, oaep)
+pt = key.decrypt(ct, oaep)
+```
+
+With Kyberpunk:
+
+```python
+from kyberpunk import kem
+
+pk, sk = kem.generate_keypair()          # X25519 + ML-KEM-768
+ct = kem.seal(pk, secret, aad=b"orders-v1")
+pt = kem.open(sk, ct, aad=b"orders-v1")  # raises KyberpunkError if altered
+```
+
+ECDSA:
+
+```python
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+
+key = ec.generate_private_key(ec.SECP256R1())
+signature = key.sign(body, ec.ECDSA(hashes.SHA256()))
+key.public_key().verify(signature, body, ec.ECDSA(hashes.SHA256()))
+```
+
+With Kyberpunk:
+
+```python
+from kyberpunk import sig
+
+vk, sk = sig.generate_keypair()          # ML-DSA-65 + Ed25519
+signature = sig.sign(sk, body)
+sig.verify(vk, body, signature)          # raises KyberpunkError if invalid
+```
+
+Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`docs/recipes`](docs/recipes/index.md) and the [migration guide](docs/migration-guide.md). The Python package is built from source for now (`cd python && maturin develop`); the `kyberpunk` package on PyPI is a 0.0.1 name placeholder without cryptography.
+
+## Use it with your AI coding agent
+
+- [Agent Skill](skills/migrate-to-post-quantum/SKILL.md): tells an agent when and how to run the scanner and apply the matching recipe.
+- [MCP server](mcp/README.md): exposes `scan_repo`, `explain_finding`, `suggest_fix` and `generate_cbom` to MCP clients.
+- [Prompt recipes](docs/prompt-recipes.md): copy-paste prompts, for example "Use kyberpunk to scan this repo for RSA and ECC and propose fixes."
+- [llms.txt](docs/llms.txt) and [llms-full.txt](docs/llms-full.txt) for LLM-readable docs.
+
+## Status
+
+| Area | Works now | Planned |
+| --- | --- | --- |
+| Scanner | Python, Go, Java, JS/TS, C/C++, Rust; PEM/DER/OpenSSH keys and certificates; TLS endpoints; text, JSON, SARIF, CBOM | More languages (C#, Kotlin, Swift, PHP, Ruby); infrastructure config (nginx, OpenSSH, Kubernetes) |
+| Judge | Fixed P1/P2/P3 priority, rule IDs, `explain` | Policy profiles (NIST IR 8547, CNSA 2.0, BSI, custom), risk scoring, codemods, size-impact warnings |
+| Library | Rust and Python: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC | Go, Node, Java (JCA) bindings; standard-compatible formats (X-Wing, LAMPS composite) |
+| CI | GitHub Action and GitLab template with SARIF and baseline | Release binaries, Marketplace listing |
+| Assurance | NIST known-answer tests, OpenSSL interop, fuzzing in CI | External audit, OSS-Fuzz, timing-leak checks, FIPS mode |
+
+Milestones and exit criteria: [`docs/SPEC.md`](docs/SPEC.md). Nothing here is audited or production-ready yet.
+
+## Related projects
+
+- [OpenSSL 3.5](https://openssl-library.org/) negotiates X25519MLKEM768 in TLS 1.3 by default; Kyberpunk's scanner checks whether your endpoints and TLS configs do.
+- [AWS-LC](https://github.com/aws/aws-lc) and [aws-lc-rs](https://github.com/aws/aws-lc-rs) provide every primitive Kyberpunk uses.
+- [Open Quantum Safe](https://openquantumsafe.org/) maintains liboqs and post-quantum integrations for research and prototyping.
+- [PQ Code Package](https://github.com/pq-code-package) publishes formally checked ML-KEM and ML-DSA implementations (mlkem-native, mldsa-native).
+- [CycloneDX](https://cyclonedx.org/capabilities/cbom/) defines the cryptography bill of materials format the scanner writes.
+
+## Security, licence, contributing
+
+- Security: report vulnerabilities privately, see [SECURITY.md](SECURITY.md) (90-day disclosure).
+- Licence: [Apache-2.0](LICENSE).
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). AI agents: [AGENTS.md](AGENTS.md).
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/index.md
+
+# Recipes
+
+Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
+
+One page per problem. Every code sample runs against the current API; most are also run in CI from [`examples/`](https://github.com/bjornaer/kyberpunk/tree/main/examples).
+
+- [Find RSA usage in a codebase](find-rsa-usage-in-codebase.md)
+- [Generate a CBOM (cryptography inventory)](generate-cbom-cryptography-inventory.md)
+- [Replace RSA with post-quantum crypto in Python](replace-rsa-with-post-quantum-python.md)
+- [Replace RSA with post-quantum crypto in Go](replace-rsa-with-post-quantum-go.md)
+- [Migrate ECDH to ML-KEM](migrate-ecdh-to-ml-kem.md)
+- [Migrate ECDSA to ML-DSA](migrate-ecdsa-to-ml-dsa.md)
+- [Hybrid X25519 + ML-KEM example](hybrid-x25519-ml-kem-example.md)
+- [NIST IR 8547 deadlines: what to do](nist-ir-8547-deadlines-what-to-do.md)
+
+Also: [migration guide](../migration-guide.md), [prompt recipes for AI agents](../prompt-recipes.md), [CLI reference](../reference/cli.md).
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/migration-guide.md
+
+# Migration guide
+
+Three recipes for moving off RSA and elliptic curves. Each one has runnable
+code in [`examples/`](https://github.com/bjornaer/kyberpunk/tree/main/examples)
+that CI runs on every change.
+
+Kyberpunk is **pre-audit**: use the scanner freely, and treat the library as
+pre-production until the external audit before v1.0.
+
+## 0. Find what to migrate
+
+```
+kyberpunk scan .
+```
+
+Each finding has a priority. Start with **P1** (key exchange, encryption,
+private keys: data recorded today can be decrypted later), then **P2**
+(signatures and other code), then **P3** (certificates, replaced at renewal).
+Re-run the scan after each recipe; the line you changed should disappear.
+
+## 1. RSA-OAEP to `kem.seal`
+
+Use this for anything that encrypts data to a public key: RSA-OAEP,
+RSA PKCS#1 v1.5 encryption, ECIES.
+
+Before ([`rsa_oaep_before.py`](https://github.com/bjornaer/kyberpunk/blob/main/examples/python/rsa_oaep_before.py)):
+
+```python
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+oaep = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None)
+key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+ct = key.public_key().encrypt(secret, oaep)
+pt = key.decrypt(ct, oaep)
+```
+
+After ([`rsa_oaep_after.py`](https://github.com/bjornaer/kyberpunk/blob/main/examples/python/rsa_oaep_after.py)):
+
+```python
+from kyberpunk import kem
+
+pk, sk = kem.generate_keypair()                 # X25519 + ML-KEM-768
+ct = kem.seal(pk, secret, aad=b"orders-v1")
+pt = kem.open(sk, ct, aad=b"orders-v1")         # raises KyberpunkError if altered
+```
+
+Notes:
+
+- `aad` is authenticated, not encrypted. Put the context there (table, field,
+  record ID) so a ciphertext can't be moved to another record. It must be the
+  same on `seal` and `open`, and it can only be passed by name.
+- Store keys with `pk.to_bytes()` / `sk.to_bytes()` and load them with
+  `kem.PublicKey.from_bytes()` / `kem.SecretKey.from_bytes()`.
+- Existing RSA ciphertexts don't convert. Decrypt them with the old key and
+  `seal` them again, or keep the old key for reading until the data expires.
+- A ciphertext is about 1.1 KB larger than the plaintext (1,140 bytes of
+  overhead), against 384 bytes for RSA-3072. Check column sizes.
+
+## 2. ECDSA to `sig.sign`
+
+Use this for signatures: ECDSA, RSA-PSS, RSA PKCS#1 v1.5 signatures, Ed25519.
+
+Before ([`ecdsa_before.py`](https://github.com/bjornaer/kyberpunk/blob/main/examples/python/ecdsa_before.py)):
+
+```python
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+
+key = ec.generate_private_key(ec.SECP256R1())
+signature = key.sign(body, ec.ECDSA(hashes.SHA256()))
+key.public_key().verify(signature, body, ec.ECDSA(hashes.SHA256()))
+```
+
+After ([`ecdsa_after.py`](https://github.com/bjornaer/kyberpunk/blob/main/examples/python/ecdsa_after.py)):
+
+```python
+from kyberpunk import sig
+
+vk, sk = sig.generate_keypair()                 # ML-DSA-65 + Ed25519
+signature = sig.sign(sk, body)
+sig.verify(vk, body, signature)                 # raises KyberpunkError if invalid
+```
+
+Notes:
+
+- Both component signatures must verify; breaking one algorithm is not enough
+  to forge.
+- A signature is 3,377 bytes and a verifying key 1,988 bytes (ECDSA P-256: about
+  72 and 65). Check header limits if signatures travel in HTTP headers or JWTs.
+- Verifiers must switch before signers: ship `sig.verify` everywhere first,
+  then start signing with the new key.
+
+## 3. Hybrid TLS in a Go server
+
+Go 1.24 and later offer the hybrid key exchange X25519MLKEM768 by default. A
+server only loses it if its `tls.Config` sets `CurvePreferences` without it,
+which `kyberpunk scan` reports as `TLS ECDHE (no X25519MLKEM768)`.
+
+Before:
+
+```go
+cfg := &tls.Config{
+    CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256},
+}
+```
+
+After ([`examples/go-hybrid-tls/server.go`](https://github.com/bjornaer/kyberpunk/blob/main/examples/go-hybrid-tls/server.go)):
+
+```go
+cfg := &tls.Config{
+    MinVersion: tls.VersionTLS13,
+    CurvePreferences: []tls.CurveID{
+        tls.X25519MLKEM768, // hybrid: X25519 + ML-KEM-768
+        tls.X25519,         // fallback for clients without PQ support
+    },
+}
+```
+
+Or delete `CurvePreferences` and keep Go's default. Check `go.mod`: a `go`
+directive below 1.24, or `GODEBUG=tlsmlkem=0`, turns the default off.
+
+Verify against the running server:
+
+```
+kyberpunk scan --tls your-host:443
+```
+
+The endpoint should show `ok endpoint TLS key exchange X25519MLKEM768`. The
+certificate chain will still show RSA or ECDSA: certificates move to
+post-quantum signatures later, through your CA (Milestone 5 on the roadmap).
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/find-rsa-usage-in-codebase.md
+
+# Find RSA usage in a codebase
+
+You need to know where RSA and elliptic-curve crypto live before you can replace them: in code, in key and certificate files checked into the repo, and on the endpoints you run. Grepping for "RSA" misses aliased imports and finds comments; a parser-based scan does not.
+
+## Command
+
+```
+cargo install --locked --git https://github.com/bjornaer/kyberpunk kyberpunk-scan
+kyberpunk scan .
+```
+
+## Example
+
+Scanning [`examples/demo`](https://github.com/bjornaer/kyberpunk/tree/main/examples/demo):
+
+```
+$ kyberpunk scan examples/demo
+P1 private-key RSA-2048                 ./certs/server.key
+P1 code        TLS ECDHE (no X25519MLKEM768) ./gateway/main.go:11 (tls.Config CurvePreferences excludes hybrid PQ key exchange)
+P1 code        RSA                      ./orders/crypto.py:10 (call padding.OAEP, call padding.MGF1)
+P2 code        RSA                      ./orders/crypto.py:4 (call rsa.generate_private_key)
+P2 code        EC                       ./orders/crypto.py:15 (call ec.generate_private_key, call ec.SECP256R1)
+P2 code        EC                       ./orders/crypto.py:16 (key method signing_key.sign (heuristic), call ec.ECDSA)
+P3 certificate RSA-2048                 ./certs/server.crt (subject=CN=orders.internal; expires=Dec  1 14:45:54 2036 +00:00; signed with sha256WithRSAEncryption)
+
+7 quantum-vulnerable of 7 crypto assets found (P1 3, P2 3, P3 1)
+```
+
+Exit code 1 means quantum-vulnerable findings; 0 means none. Start with P1: key exchange, encryption and private keys, which "harvest now, decrypt later" makes urgent today.
+
+Languages: Python, Go, Java, JavaScript/TypeScript, C/C++, Rust. Also PEM, DER and OpenSSH keys and certificates, and TLS endpoints with `--tls host:443`.
+
+For scripts and agents: `kyberpunk scan --json .` ([schema](../reference/json-output.md)). For code scanning: `kyberpunk scan --format sarif . > kyberpunk.sarif`.
+
+## Next steps
+
+- `kyberpunk explain KP001` for why a finding matters and how to fix it.
+- [Replace RSA in Python](replace-rsa-with-post-quantum-python.md), [migrate ECDSA](migrate-ecdsa-to-ml-dsa.md).
+- [Block new RSA in CI](../ci.md).
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/generate-cbom-cryptography-inventory.md
+
+# Generate a CBOM (cryptography inventory)
+
+Auditors and security teams ask for a list of the cryptography a system uses. A CycloneDX cryptography bill of materials (CBOM) is the open standard for that list, and tools that read CycloneDX can import it.
+
+## Command
+
+```
+kyberpunk scan --cbom cbom.json .
+```
+
+The text report still prints; the CBOM is written to `cbom.json`. Add `--tls host:443` to include live endpoints.
+
+## Output
+
+CycloneDX 1.6 JSON, one `cryptographic-asset` component per finding:
+
+```json
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "name": "RSA-2048",
+      "cryptoProperties": {"assetType": "certificate"},
+      "evidence": {"occurrences": [{"location": "./certs/server.crt"}]},
+      "properties": [
+        {"name": "kyberpunk:kind", "value": "certificate"},
+        {"name": "kyberpunk:quantum-vulnerable", "value": "true"},
+        {"name": "kyberpunk:priority", "value": "3"}
+      ]
+    }
+  ]
+}
+```
+
+(Shortened; real output also has `bom-ref`, `description` and tool metadata.) The scan runs offline and the file stays on your machine.
+
+## Next steps
+
+- Keep one CBOM per release to show progress over time.
+- [Find RSA usage](find-rsa-usage-in-codebase.md) for the text and JSON reports.
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/replace-rsa-with-post-quantum-python.md
+
+# Replace RSA with post-quantum crypto in Python
+
+Your Python service encrypts data to a public key with RSA-OAEP (or RSA PKCS#1 v1.5). NIST deprecates RSA after 2030, and data recorded today can be decrypted once a large quantum computer exists. Kyberpunk's `kem.seal` does the same job with hybrid X25519 + ML-KEM-768.
+
+## Find it
+
+```
+kyberpunk scan --json . | python3 -c "import json,sys; [print(f['id']) for f in json.load(sys.stdin)['findings'] if f['rule']=='KP001']"
+```
+
+## Before
+
+```python
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+secret = b"4111 1111 1111 1111"
+oaep = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None)
+
+key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+ct = key.public_key().encrypt(secret, oaep)
+assert key.decrypt(ct, oaep) == secret
+```
+
+## After
+
+```python
+from kyberpunk import kem
+
+secret = b"4111 1111 1111 1111"
+
+pk, sk = kem.generate_keypair()
+ct = kem.seal(pk, secret, aad=b"orders-v1")
+assert kem.open(sk, ct, aad=b"orders-v1") == secret
+```
+
+Both files run in CI: [`rsa_oaep_before.py`](https://github.com/bjornaer/kyberpunk/blob/main/examples/python/rsa_oaep_before.py), [`rsa_oaep_after.py`](https://github.com/bjornaer/kyberpunk/blob/main/examples/python/rsa_oaep_after.py).
+
+Install the library from source for now: `git clone https://github.com/bjornaer/kyberpunk && cd kyberpunk/python && pip install maturin && maturin develop` (the PyPI package is a placeholder until v0.1).
+
+## Expected result
+
+`kyberpunk scan` reports the "before" file and not the "after" file. `kem.open` raises `KyberpunkError` if the ciphertext or `aad` was changed.
+
+## Notes
+
+- `aad` is authenticated, not encrypted, and keyword-only. Use it to bind the ciphertext to its context (table, column, record ID).
+- Old RSA ciphertexts don't convert: decrypt with the old key and `seal` again, or keep the old key for reading until the data expires.
+- Ciphertexts are 1,140 bytes longer than the plaintext.
+
+## Next steps
+
+- [Migrate ECDSA to ML-DSA](migrate-ecdsa-to-ml-dsa.md)
+- [Migration guide](../migration-guide.md)
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/replace-rsa-with-post-quantum-go.md
+
+# Replace RSA with post-quantum crypto in Go
+
+Your Go service uses `crypto/rsa`, `crypto/ecdsa` or `crypto/ecdh`, or configures TLS. Go's standard library already speaks hybrid post-quantum TLS; the application-level library is a different story.
+
+**Status:** Kyberpunk's Go bindings are planned (Milestone 2), not available yet. Today you can find every use in Go and fix TLS.
+
+## Find it
+
+```
+kyberpunk scan .
+```
+
+Example finding:
+
+```
+P2 code        RSA                      ./main.go:14 (call myrsa.GenerateKey)
+P1 code        TLS ECDHE (no X25519MLKEM768) ./main.go:19 (tls.Config CurvePreferences excludes hybrid PQ key exchange)
+```
+
+Import aliases (`myrsa "crypto/rsa"`), key-struct literals (`&rsa.PublicKey{...}`) and `x509.ParsePKCS1PrivateKey` are found too.
+
+## Fix TLS now
+
+Before:
+
+```go
+cfg := &tls.Config{
+    CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256},
+}
+```
+
+After:
+
+```go
+cfg := &tls.Config{
+    MinVersion: tls.VersionTLS13,
+    CurvePreferences: []tls.CurveID{
+        tls.X25519MLKEM768, // hybrid: X25519 + ML-KEM-768
+        tls.X25519,
+    },
+}
+```
+
+Or remove `CurvePreferences`: Go 1.24 and later offer X25519MLKEM768 by default. A test that a default client negotiates it runs in CI: [`examples/go-hybrid-tls`](https://github.com/bjornaer/kyberpunk/tree/main/examples/go-hybrid-tls).
+
+## Expected result
+
+```
+kyberpunk scan --tls your-host:443
+ok endpoint    TLS key exchange X25519MLKEM768 your-host:443
+```
+
+## Next steps
+
+- Application-level RSA/ECDSA in Go: until the bindings exist, keep a list with `kyberpunk scan --json` and track it in CI with a [baseline](../ci.md) so no new uses appear.
+- [Migration guide, section 3](../migration-guide.md)
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/migrate-ecdh-to-ml-kem.md
+
+# Migrate ECDH to ML-KEM
+
+You derive a shared key with ECDH (P-256, X25519) to encrypt data for a recipient. A quantum computer recovers ECDH secrets from recorded traffic. Kyberpunk's `kem` replaces the ECDH-plus-symmetric-cipher pattern with hybrid X25519 + ML-KEM-768 and an AEAD, in one call.
+
+## Find it
+
+```
+kyberpunk scan .
+```
+
+ECDH and X25519 findings are rule KP001, priority P1.
+
+## Before (ECIES-style ECDH + AES-GCM)
+
+Runs in CI: [`ecdh_before.py`](https://github.com/bjornaer/kyberpunk/blob/main/examples/python/ecdh_before.py), [`ecdh_after.py`](https://github.com/bjornaer/kyberpunk/blob/main/examples/python/ecdh_after.py).
+
+```python
+import os
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+recipient = ec.generate_private_key(ec.SECP256R1())
+eph = ec.generate_private_key(ec.SECP256R1())
+shared = eph.exchange(ec.ECDH(), recipient.public_key())
+key = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=b"v1").derive(shared)
+nonce = os.urandom(12)
+ct = AESGCM(key).encrypt(nonce, b"secret", None)
+```
+
+## After
+
+```python
+from kyberpunk import kem
+
+pk, sk = kem.generate_keypair()           # X25519 + ML-KEM-768
+ct = kem.seal(pk, b"secret", aad=b"v1")   # encapsulation, KDF and AEAD inside
+assert kem.open(sk, ct, aad=b"v1") == b"secret"
+```
+
+No ephemeral keys, KDF parameters or nonces to manage. The combiner follows X-Wing (SHA3-256 over both shared secrets and the X25519 transcript); breaking one of X25519 or ML-KEM is not enough. Details: [wire formats](../FORMAT.md).
+
+## Expected result
+
+The scan no longer reports the ECDH lines; `kem.open` raises `KyberpunkError` on any change to the ciphertext or `aad`.
+
+## Next steps
+
+- [Hybrid X25519 + ML-KEM example](hybrid-x25519-ml-kem-example.md) (Rust and Python)
+- TLS key exchange: [Go](replace-rsa-with-post-quantum-go.md), OpenSSL 3.5+ (X25519MLKEM768 by default)
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/migrate-ecdsa-to-ml-dsa.md
+
+# Migrate ECDSA to ML-DSA
+
+You sign webhooks, tokens or files with ECDSA (or RSA-PSS, Ed25519). A quantum computer can forge those signatures. Kyberpunk's `sig` signs with ML-DSA-65 and Ed25519 together; both must verify.
+
+## Find it
+
+```
+kyberpunk scan .
+```
+
+Signature findings are rule KP002, priority P2.
+
+## Before
+
+```python
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+
+body = b'{"order": 42}'
+key = ec.generate_private_key(ec.SECP256R1())
+signature = key.sign(body, ec.ECDSA(hashes.SHA256()))
+key.public_key().verify(signature, body, ec.ECDSA(hashes.SHA256()))
+```
+
+## After
+
+```python
+from kyberpunk import sig
+
+body = b'{"order": 42}'
+vk, sk = sig.generate_keypair()           # ML-DSA-65 + Ed25519
+signature = sig.sign(sk, body)
+sig.verify(vk, body, signature)           # raises KyberpunkError if invalid
+```
+
+Both run in CI: [`ecdsa_before.py`](https://github.com/bjornaer/kyberpunk/blob/main/examples/python/ecdsa_before.py), [`ecdsa_after.py`](https://github.com/bjornaer/kyberpunk/blob/main/examples/python/ecdsa_after.py).
+
+## Expected result
+
+`sig.verify` returns `None` for a valid signature and raises `KyberpunkError` otherwise; there is no boolean to forget to check.
+
+## Notes
+
+- Signatures are 3,377 bytes and verifying keys 1,988 bytes (ECDSA P-256: about 72 and 65). Check HTTP header and JWT size limits.
+- Roll out verifiers before signers.
+
+## Next steps
+
+- [Migration guide, section 2](../migration-guide.md)
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/hybrid-x25519-ml-kem-example.md
+
+# Hybrid X25519 + ML-KEM example
+
+A complete, runnable example of hybrid post-quantum encryption: X25519 and ML-KEM-768 combined, so an attacker has to break both. The primitives come from AWS-LC; Kyberpunk only composes them.
+
+## Rust
+
+```
+cargo run -p kyberpunk --example hybrid
+```
+
+```rust
+use kyberpunk::{kem, sig};
+
+fn main() -> Result<(), kyberpunk::Error> {
+    let (pk, sk) = kem::generate_keypair()?;
+    let ct = kem::seal(&pk, b"card 4111", b"orders-v1")?;
+    assert_eq!(kem::open(&sk, &ct, b"orders-v1")?, b"card 4111");
+
+    let (vk, signing_key) = sig::generate_keypair()?;
+    let s = sig::sign(&signing_key, b"webhook body")?;
+    sig::verify(&vk, b"webhook body", &s)?;
+    Ok(())
+}
+```
+
+Full file: [`crates/kyberpunk/examples/hybrid.rs`](https://github.com/bjornaer/kyberpunk/blob/main/crates/kyberpunk/examples/hybrid.rs). Expected output:
+
+```
+ciphertext 1149 bytes, signature 3377 bytes, kem public key 1220 bytes
+```
+
+## Python
+
+```python
+from kyberpunk import kem
+
+pk, sk = kem.generate_keypair()
+ct = kem.seal(pk, b"card 4111", aad=b"orders-v1")
+assert kem.open(sk, ct, aad=b"orders-v1") == b"card 4111"
+```
+
+## How it works
+
+`seal` encapsulates to both X25519 and ML-KEM-768, combines the two shared secrets with SHA3-256 (the X-Wing combiner, with Kyberpunk's own label), and encrypts with ChaCha20-Poly1305. Each `seal` uses fresh encapsulations, so no nonce is ever reused. The format is versioned and not byte-compatible with X-Wing yet; see [wire formats](../FORMAT.md).
+
+## Next steps
+
+- [Migrate ECDH to ML-KEM](migrate-ecdh-to-ml-kem.md)
+- [NIST IR 8547 deadlines](nist-ir-8547-deadlines-what-to-do.md)
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/nist-ir-8547-deadlines-what-to-do.md
+
+# NIST IR 8547 deadlines: what to do
+
+NIST IR 8547 (final, 27 October 2026) deprecates every quantum-vulnerable public-key algorithm after 2030 and disallows them after 2035, at every key size: RSA, ECDSA, ECDH, EdDSA, DSA and DH ([doi:10.6028/NIST.IR.8547](https://doi.org/10.6028/NIST.IR.8547)). The replacements are ML-KEM (FIPS 203) for key establishment and ML-DSA (FIPS 204) or SLH-DSA (FIPS 205) for signatures.
+
+## What to do, in order
+
+1. **Inventory.** `kyberpunk scan --cbom cbom.json .` lists every use in code, keys and certificates, and `--tls host:443` checks endpoints. See [find RSA usage](find-rsa-usage-in-codebase.md).
+2. **Fix P1 first.** Key exchange and encryption (P1) protect data that can be recorded today and decrypted later. Move TLS to X25519MLKEM768 ([Go](replace-rsa-with-post-quantum-go.md); OpenSSL 3.5+ does it by default) and application encryption to `kem.seal` ([Python](replace-rsa-with-post-quantum-python.md)).
+3. **Then signatures (P2).** Ship verifiers that accept hybrid signatures, then switch signers ([ECDSA to ML-DSA](migrate-ecdsa-to-ml-dsa.md)).
+4. **Certificates (P3)** move at renewal once your CA issues post-quantum or composite certificates.
+5. **Stop regressions.** Run the scan in CI with a baseline so no new RSA or ECC lands ([CI](../ci.md)).
+
+Planned: policy profiles that attach the NIST IR 8547 (and CNSA 2.0, BSI) date to each finding automatically.
+
+## Next steps
+
+- [Recipes](index.md)
+- [Project roadmap](../SPEC.md)
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/reference/cli.md
+
+# CLI reference
+
+```
+kyberpunk scan [--format text|json|sarif] [--json] [--cbom FILE] [--tls HOST[:PORT]]... [PATH]...
+kyberpunk explain [--json] RULE-OR-FINDING-ID
+kyberpunk --help | --version
+```
+
+The scanner runs offline. Only `--tls` opens network connections, and only to
+the hosts you name.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Scan finished, no quantum-vulnerable findings |
+| 1 | Scan finished, quantum-vulnerable findings |
+| 2 | Usage error (unknown option, missing argument, path does not exist) |
+| 3 | Internal error (for example, the CBOM file could not be written) |
+
+Every error message starts with `error:` and says what to do next.
+
+## Rules
+
+`kyberpunk explain KP001` prints why a rule matters and how to fix it. It also
+accepts a finding ID from `--json` output.
+
+| Rule | Priority | What |
+| --- | --- | --- |
+| KP000 | 0 | Post-quantum or hybrid crypto (informational) |
+| KP001 | 1 | Key exchange or public-key encryption in code (RSA-OAEP, ECDH, X25519) |
+| KP002 | 2 | Signature or key generation in code (RSA, ECDSA, EdDSA) |
+| KP003 | 1 | TLS configuration that drops X25519MLKEM768 |
+| KP004 | 1 | TLS endpoint that does not offer X25519MLKEM768 |
+| KP005 | 1 | RSA or elliptic-curve private key |
+| KP006 | 3 | Certificate with an RSA or elliptic-curve key |
+| KP007 | 3 | RSA or elliptic-curve public key |
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/reference/json-output.md
+
+# JSON output (`kyberpunk.scan/1`)
+
+`kyberpunk scan --json PATH` (or `--format json`) prints one JSON object.
+The `schema` field is versioned: fields may be added within `kyberpunk.scan/1`,
+but never removed or changed in meaning. Breaking changes get `kyberpunk.scan/2`.
+
+```json
+{
+  "schema": "kyberpunk.scan/1",
+  "tool": {"name": "kyberpunk", "version": "0.1.0"},
+  "summary": {"total": 7, "vulnerable": 7, "p1": 3, "p2": 3, "p3": 1},
+  "findings": [
+    {
+      "id": "KP001:./orders/crypto.py:10",
+      "rule": "KP001",
+      "priority": 1,
+      "vulnerable": true,
+      "kind": "code",
+      "algorithm": "RSA",
+      "location": "./orders/crypto.py",
+      "line": 10,
+      "detail": "call padding.OAEP, call padding.MGF1"
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | `RULE:location[:line]`. Stable for the same tree; pass it to `kyberpunk explain`. |
+| `rule` | Rule ID, see [rules](cli.md#rules). |
+| `priority` | 1 (harvest now, decrypt later), 2 (signatures, other code), 3 (certificates, public keys), 0 (not vulnerable). |
+| `vulnerable` | `false` only for post-quantum or hybrid assets, listed for inventory. |
+| `kind` | `code`, `private-key`, `public-key`, `certificate`, `endpoint`. |
+| `algorithm` | For example `RSA-2048`, `EC P-256`, `Ed25519`, `TLS key exchange X25519`. |
+| `location` | File path as scanned, `host:port` for endpoints, `host:port chain[i]` for their certificates. |
+| `line` | 1-based line for code findings, otherwise `null`. |
+| `detail` | Human-readable evidence (calls on the line, certificate subject and expiry). Free text; do not parse. |
+
+Findings are sorted by priority (1, 2, 3, then 0).
+
+Other formats: `--format sarif` (SARIF 2.1.0, for code scanning) and
+`--cbom FILE` (CycloneDX 1.6 CBOM, written alongside any format).
+
+## `kyberpunk explain --json RULE` (`kyberpunk.explain/1`)
+
+```json
+{
+  "schema": "kyberpunk.explain/1",
+  "id": "KP001",
+  "name": "code-key-exchange-or-encryption",
+  "title": "Quantum-vulnerable key exchange or public-key encryption in code",
+  "why": "...",
+  "fix": "...",
+  "guide": "https://bjornaer.github.io/kyberpunk/migration-guide.html"
+}
+```
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/ci.md
+
+# Block new RSA and ECC in CI
+
+The scanner exits 1 when it finds quantum-vulnerable crypto. With a baseline,
+only findings that are not in the baseline count, so existing code doesn't fail
+every build while you migrate it.
+
+```
+kyberpunk scan --json . > .kyberpunk-baseline.json   # once; commit it
+kyberpunk scan --baseline .kyberpunk-baseline.json .  # in CI
+```
+
+Baseline matching ignores line numbers, so moving code around doesn't create
+new findings. Changing the crypto call itself does.
+
+## GitHub Actions
+
+```yaml
+name: post-quantum
+on: [pull_request, push]
+permissions:
+  contents: read
+  security-events: write   # for code scanning upload
+jobs:
+  kyberpunk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: bjornaer/kyberpunk@main   # pin a commit SHA in production
+        with:
+          baseline: .kyberpunk-baseline.json
+```
+
+Inputs: `path` (default `.`), `baseline` (default none), `fail-on`
+(`findings` or `never`), `upload-sarif` (default `true`). Outputs: `exit-code`,
+`sarif`. Results appear in the repository's Security tab under code scanning,
+and as text in the job summary.
+
+Until v0.1 there are no release binaries, so the action builds the scanner
+with `cargo` on first use (cached afterwards). The runner needs Rust, which
+GitHub-hosted runners have.
+
+## GitLab CI
+
+```yaml
+include:
+  - remote: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/templates/gitlab/kyberpunk.gitlab-ci.yml
+variables:
+  KYBERPUNK_BASELINE: .kyberpunk-baseline.json
+```
+
+The job keeps `kyberpunk.json` and a CycloneDX CBOM (`kyberpunk-cbom.json`) as
+artifacts.
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/FORMAT.md
+
+# Wire formats (EXPERIMENTAL, v1)
+
+Not standardised. Every object starts with a 4-byte header: `"KP" || version (0x01) || id`.
+The id names both the object type and the algorithm suite, so a new suite is a new id,
+not a data migration. Lengths are fixed per id; no length prefixes.
+
+| id | object | body |
+| --- | --- | --- |
+| 0x01 | KEM public key | X25519 pk (32) · ML-KEM-768 ek (1184) |
+| 0x02 | KEM secret key | X25519 sk (32) · ML-KEM-768 dk (2400, FIPS 203 expanded form) |
+| 0x03 | KEM ciphertext | X25519 ephemeral pk (32) · ML-KEM-768 ct (1088) · ChaCha20-Poly1305 ct+tag |
+| 0x11 | Sig verifying key | ML-DSA-65 pk (1952) · Ed25519 pk (32) |
+| 0x12 | Sig signing key | ML-DSA-65 seed (32) · Ed25519 seed (32) |
+| 0x13 | Signature | ML-DSA-65 sig (3309) · Ed25519 sig (64) |
+
+## KEM (ids 0x01-0x03)
+
+```
+ss  = SHA3-256(ss_mlkem || ss_x25519 || ct_x25519 || pk_x25519 || "kyberpunk/v1/x25519-mlkem768")
+ct  = ChaCha20-Poly1305(key = ss, nonce = 0^12, aad = header || user_aad, plaintext)
+```
+
+The combiner is X-Wing's (draft-connolly-cfrg-xwing-kem) with our own label. Keys are
+not derived from an X-Wing seed because aws-lc-rs cannot do seeded ML-KEM keygen, so this
+is not X-Wing wire compatible. The zero nonce is safe because every `seal` uses fresh
+encapsulations, so each AEAD key encrypts exactly one message.
+
+The secret key stores the expanded ML-KEM dk, not the 64-byte seed that LAMPS prefers,
+for the same backend reason. On load we check `H(ek)` inside dk (FIPS 203 section 7.3).
+
+## Signatures (ids 0x11-0x13)
+
+```
+M'  = "kyberpunk/v1/mldsa65-ed25519" || message
+sig = ML-DSA-65.Sign(M', ctx = empty) || Ed25519.Sign(M')
+```
+
+Verification requires both. Component order follows the LAMPS composite draft (PQ first),
+but the message construction is ours, not the draft's (no prehash, no OID prefix), so it is
+not interoperable with draft-ietf-lamps-pq-composite-sigs. Signing keys are stored as seeds.
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/skills/migrate-to-post-quantum/SKILL.md
+
+---
+name: migrate-to-post-quantum
+description: Find and replace RSA and elliptic-curve cryptography with hybrid post-quantum crypto using Kyberpunk. Use when the user asks to remove or replace RSA, ECC, ECDH, ECDSA, EdDSA or Ed25519, to make code quantum-safe, post-quantum or PQC-ready, to prepare for the NIST IR 8547 deadlines (2030/2035), to inventory cryptography (CBOM), or to block new RSA/ECC in CI. Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
+license: Apache-2.0
+compatibility: Needs the kyberpunk CLI (cargo install --locked --git https://github.com/bjornaer/kyberpunk kyberpunk-scan). The library is Rust and Python; Go, Node and Java bindings are planned.
+metadata:
+  project: https://github.com/bjornaer/kyberpunk
+  status: pre-audit
+---
+
+# Migrate to post-quantum crypto with Kyberpunk
+
+Kyberpunk is pre-audit. Its primitives come from AWS-LC; it never implements
+cryptography itself, and neither should you.
+
+## Workflow
+
+1. **Scan.** Run `kyberpunk scan --json .` from the repository root. Exit code
+   1 means quantum-vulnerable findings, 0 means none, 2 is a usage error
+   (read stderr; it says what to do), 3 an internal error.
+2. **Read the findings.** Each has `id`, `rule` (KP000-KP007), `priority`
+   (1 most urgent), `kind`, `algorithm`, `location`, `line`, `detail`.
+   Work in priority order: P1, then P2, then P3. Schema:
+   [references/json-output.md](references/json-output.md).
+3. **Understand one rule.** `kyberpunk explain --json KP001` returns what the
+   rule means, why it matters and the fix.
+4. **Apply the matching recipe** from [references/recipes.md](references/recipes.md):
+   - KP001 (RSA encryption, ECDH, X25519 in code) -> `kem.seal` / `kem.open`
+   - KP002 (RSA/ECDSA/EdDSA signatures in code) -> `sig.sign` / `sig.verify`
+   - KP003 (TLS config without X25519MLKEM768) -> put X25519MLKEM768 first or drop the curve list
+   - KP004 (endpoint without hybrid TLS) -> upgrade the TLS stack (OpenSSL 3.5+, Go 1.24+)
+   - KP005 (private key file) -> migrate the code that uses it, then retire the key and move keys out of the repo
+   - KP006/KP007 (certificates, public keys) -> track expiry; replace at renewal
+5. **Verify.** Run the project's tests, then `kyberpunk scan --json .` again.
+   The finding you fixed must be gone and no new ones may appear.
+6. **Prevent regressions.** Offer a CI check with a baseline:
+   `kyberpunk scan --json . > .kyberpunk-baseline.json`, then
+   `kyberpunk scan --baseline .kyberpunk-baseline.json .` in CI (exit 1 only
+   for new findings). GitHub Action and GitLab template:
+   [references/ci.md](references/ci.md).
+
+## Rules for the agent
+
+- Never hand-roll cryptography: no custom KEMs, combiners, padding, nonces or
+  KDFs. Use the Kyberpunk API or the platform's TLS settings.
+- Change one finding (or one group of identical findings) at a time and keep
+  behaviour the same; run the tests after each change.
+- Existing ciphertexts and signatures don't convert. Tell the user when data
+  must be re-encrypted or when old keys must stay for reading or verifying.
+- Signature rollout: ship verifiers that accept the new signatures before
+  switching signers.
+- If the language has no Kyberpunk binding yet (Go, Java, Node, C), do not
+  invent one: fix TLS settings, list the remaining findings, and suggest a
+  baseline so they don't grow.
+- Findings marked `(heuristic)` in `detail` are guesses from variable names;
+  confirm by reading the code.
+- Don't call the result audited, production-ready or quantum-proof.
+
+## Quick API reference
+
+Python (`from kyberpunk import kem, sig, KyberpunkError`):
+
+```python
+pk, sk = kem.generate_keypair()
+ct = kem.seal(pk, plaintext, aad=b"context")      # aad is keyword-only
+pt = kem.open(sk, ct, aad=b"context")             # raises KyberpunkError if altered
+vk, signing_key = sig.generate_keypair()
+s = sig.sign(signing_key, message)
+sig.verify(vk, message, s)                        # raises KyberpunkError if invalid
+```
+
+Rust and key serialisation: [references/recipes.md](references/recipes.md).
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/mcp/README.md
+
+# Kyberpunk MCP server
+
+Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
+
+This server gives MCP clients (AI coding agents) four tools over stdio. It wraps the `kyberpunk` CLI's JSON output and runs locally; nothing leaves your machine.
+
+| Tool | Input | Returns |
+| --- | --- | --- |
+| `scan_repo` | `path` | `kyberpunk.scan/1` JSON: findings with rule, priority, file and line |
+| `explain_finding` | `id` (rule `KP001` or finding ID) | what the rule means, why it matters, the fix |
+| `suggest_fix` | `id` | concrete migration steps using the Kyberpunk library or TLS settings |
+| `generate_cbom` | `path` | CycloneDX 1.6 CBOM |
+
+Pre-audit. Status and roadmap: https://github.com/bjornaer/kyberpunk
+
+## Setup
+
+1. Install the scanner: `cargo install --locked --git https://github.com/bjornaer/kyberpunk kyberpunk-scan`
+2. Get the server: it is one file with no dependencies, [`kyberpunk_mcp.py`](kyberpunk_mcp.py). (Planned: `uvx kyberpunk-mcp` once the package is published.)
+3. Add it to your client.
+
+Claude Code:
+
+```
+claude mcp add kyberpunk -- python3 /path/to/kyberpunk/mcp/kyberpunk_mcp.py
+```
+
+Claude Desktop, Cursor and other clients (`mcpServers` JSON):
+
+```json
+{
+  "mcpServers": {
+    "kyberpunk": {
+      "command": "python3",
+      "args": ["/path/to/kyberpunk/mcp/kyberpunk_mcp.py"],
+      "env": {"KYBERPUNK_BIN": "/path/to/kyberpunk"}
+    }
+  }
+}
+```
+
+`KYBERPUNK_BIN` is only needed if `kyberpunk` is not on `PATH`.
+
+## Test
+
+```
+KYBERPUNK_BIN=$(pwd)/target/debug/kyberpunk python3 -m unittest mcp/test_kyberpunk_mcp.py
+```
+
+mcp-name: io.github.bjornaer/kyberpunk
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/prompt-recipes.md
+
+# Prompt recipes for AI coding agents
+
+Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
+
+Copy one of these into your coding agent. They assume `kyberpunk` is installed (`cargo install --locked --git https://github.com/bjornaer/kyberpunk kyberpunk-scan`). The [Agent Skill](https://github.com/bjornaer/kyberpunk/blob/main/skills/migrate-to-post-quantum/SKILL.md) and [MCP server](https://github.com/bjornaer/kyberpunk/blob/main/mcp/README.md) give agents the same workflow without the prompt.
+
+**Inventory**
+
+> Use kyberpunk to scan this repo for RSA and ECC and propose fixes. Run `kyberpunk scan --json .`, group the findings by priority (P1 first), and for each group explain what it is with `kyberpunk explain <rule>`. Do not change code yet.
+
+**Fix one finding**
+
+> Run `kyberpunk scan --json .` and take the first P1 finding. Read `kyberpunk explain` for its rule and the matching recipe in docs/recipes. Replace the code with the kyberpunk library call, keep behaviour the same, run the tests, then re-run the scan and show that the finding is gone. Do not write any cryptography yourself.
+
+**Fix TLS**
+
+> Find TLS configurations that disable hybrid post-quantum key exchange (`kyberpunk scan .`, rule KP003) and change them to offer X25519MLKEM768 first. Re-run the scan to confirm.
+
+**CI guard**
+
+> Add the kyberpunk GitHub Action to this repo with a baseline file, so CI fails on new RSA or ECC but not on existing findings. Create the baseline with `kyberpunk scan --json . > .kyberpunk-baseline.json`.
+
+**Inventory for an audit**
+
+> Generate a CycloneDX CBOM with `kyberpunk scan --cbom cbom.json .` and summarise it: counts by algorithm and priority, and the five most urgent items with file and line.
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/SPEC.md
+
+# Kyberpunk: Project Spec
+
+Dec 3, 2026 · @Max
+
+## Summary
+
+We build an open-source toolkit that finds RSA and elliptic-curve usage in a system and replaces it with hybrid post-quantum cryptography through a small, hard-to-misuse library. Name: Kyberpunk, package and binary name `kyberpunk`. The name was free on crates.io, PyPI and npm on 3 December 2026; the trademark check is still open.
+
+The primitives are no longer the bottleneck. OpenSSL 3.5 already ships ML-KEM, ML-DSA and SLH-DSA and negotiates hybrid X25519MLKEM768 in TLS by default ([OpenSSL 3.5 release coverage](https://postquantum.com/security-pqc/openssl-3-5-pqc-default/)). High-assurance, formally checked implementations exist in the Linux Foundation's PQ Code Package ([mlkem-native](https://github.com/pq-code-package/mlkem-native), [mldsa-native](https://github.com/pq-code-package/mldsa-native)).
+
+What organisations lack is the path from "we use RSA somewhere" to "we are migrated": knowing where the vulnerable crypto is, what breaks when it changes, and a safe drop-in to change it with. The deadline is now fixed. NIST IR 8547 (final, 27 October 2026) deprecates all quantum-vulnerable public-key algorithms after 2030 and disallows them after 2035, at every key size ([NIST IR 8547, doi:10.6028/NIST.IR.8547](https://doi.org/10.6028/NIST.IR.8547); [CSA summary](https://labs.cloudsecurityalliance.org/research/csa-research-note-nist-ir8547-pqc-transition-20261030-csa-st/)).
+
+## Goals and non-goals
+
+**Goals**
+
+1. **Find**: inventory every use of RSA, ECDH, ECDSA, EdDSA and DH in code, configs, certificates, keys and live endpoints, as a machine-readable cryptographic bill of materials (CBOM).
+2. **Judge**: rank findings by migration urgency (data lifetime, exposure, protocol) against a chosen policy such as NIST IR 8547 dates.
+3. **Replace**: give developers a library whose default is hybrid (classical + PQ), so swapping takes a few lines and the safe choice is the easy one.
+4. **Prove**: show progress over time, so a team can tell an auditor what is left.
+5. **Be trusted**: reuse audited, verified primitives; never ship our own maths.
+
+**Non-goals**
+
+- Designing or implementing new cryptographic algorithms.
+- Writing our own ML-KEM or ML-DSA core. We wrap AWS-LC, OpenSSL 3.5+ or PQ Code Package implementations.
+- Replacing TLS stacks. We configure and verify them; we do not fork them.
+- Symmetric crypto migration (AES-128 and SHA-2 are flagged only as notes, not as findings).
+- Quantum key distribution. It needs dedicated hardware and is out of scope for a software library.
+
+## Users and use cases
+
+| User | Job to be done | What they touch first |
+| --- | --- | --- |
+| Application developer | Replace `RSA.encrypt` or ECDH in a service without becoming a cryptographer | Library: `seal` / `open`, `sign` / `verify` |
+| Platform or DevOps engineer | Know which services, certs and endpoints still use RSA/ECC; block regressions in CI | Scanner CLI, CI action, SARIF output |
+| Security or compliance lead | Report migration status against a deadline; prioritise by risk | CBOM report, policy profiles, progress dashboard |
+| Library or framework maintainer | Offer PQ to their own users through existing interfaces | Language bindings, JCA / RustCrypto / Go adapters |
+
+The first user is the backend developer and platform engineer in a small-to-mid company: they feel the pain, can adopt open source without procurement, and give fast feedback.
+
+## Architecture
+
+Two halves share one data model: a scanner pipeline that finds and ranks quantum-vulnerable crypto, and a thin library that replaces it.
+
+&#91;embedded content: architecture · find-and-judge pipeline, replace path\]
+
+The scanner's findings flow through the policy engine into reports; codemods from the policy engine rewrite application code to call the safe library, which delegates every primitive to a vetted backend. Bindings, the JCA provider and the CI action are wrappers around these same two halves, never separate implementations.
+
+## Security and quality requirements
+
+These apply from the MVP onward; a milestone does not close while any is unmet for the code it ships.
+
+- **No home-made primitives.** ML-KEM, ML-DSA, SLH-DSA, X25519 and Ed25519 come from a vetted backend: AWS-LC (via `aws-lc-rs`), OpenSSL 3.5+, or mlkem-native / mldsa-native. Our code is composition, encoding and API only.
+- **Hybrid by default.** Key establishment = X25519 + ML-KEM-768, combined through a KDF so that breaking one component is not enough. Signatures = Ed25519 + ML-DSA-65 composite. A PQ-only mode exists but is opt-in.
+- **Misuse resistance.** No raw RSA-style "encrypt with public key" call. Keys are typed (a KEM key cannot be used to sign). Nonces, randomness and KDF labels are never user-supplied.
+- **Crypto-agility.** Every ciphertext, signature and key carries an algorithm identifier and format version, so a later swap (for example to FN-DSA or HQC) is a configuration change, not a data migration.
+- **Standard encodings.** Use IETF LAMPS OIDs and key formats where they exist; anything not yet standardised is marked experimental and versioned.
+- **Constant time and zeroisation.** Secret-dependent branches and memory access are banned in our layer; secrets are wiped on drop. Checked with a timing-leak tool in CI.
+- **Test evidence.** NIST known-answer tests for every algorithm, cross-implementation interop tests (our output decrypts in OpenSSL and vice versa), property tests, and continuous fuzzing of every parser.
+- **Supply chain.** Reproducible builds, signed releases, an SBOM per release, minimal dependencies, pinned backends.
+- **The scanner never phones home.** It runs offline; reports stay on the user's machine unless they export them.
+- **Disclosure.** A `SECURITY.md` with a private reporting channel and a 90-day disclosure policy before the first public release.
+
+## Milestone 1: MVP
+
+The MVP proves the full loop on a narrow slice: a developer scans a Python or Go service, sees every RSA/ECC use ranked, and replaces one with the library in under an hour.
+
+**Scope**
+
+- **Language and packaging.** Core in Rust (memory safety, easy C ABI, good fit for both a CLI and bindings). One crate for the library, one binary for the scanner, a Python package via PyO3.
+- **Scanner CLI (`kyberpunk scan`)**
+  - Source code: Python and Go, using tree-sitter queries for the common crypto APIs (`cryptography`, `pycryptodome`, `crypto/rsa`, `crypto/ecdsa`, `crypto/ecdh`, `crypto/tls`).
+  - Files: PEM/DER certificates and private keys, with algorithm, key size and expiry.
+  - Endpoints: TLS probe of a host list, reporting whether X25519MLKEM768 is offered and what the certificate chain signs with.
+  - Output: CycloneDX CBOM JSON plus a readable terminal summary.
+- **Library (`kyberpunk` crate + Python package)**
+  - `kem`: `generate_keypair`, `seal(recipient_pk, plaintext, aad)`, `open(sk, ciphertext, aad)`. Hybrid X25519 + ML-KEM-768 with an AEAD; replaces RSA-OAEP and ECIES-style code.
+  - `sig`: `generate_keypair`, `sign`, `verify`. Ed25519 + ML-DSA-65 composite; replaces RSA-PSS, ECDSA, Ed25519.
+  - Versioned, self-describing key and ciphertext formats.
+  - Backend: `aws-lc-rs` only in the MVP.
+  - Standard wire compatibility (added 3 Dec 2026): v1 formats are our own (X-Wing combiner with our label; composite signature without the LAMPS message construction) because aws-lc-rs 1.19 has no seeded ML-KEM keygen and no ML-DSA context string. Before v0.1, check whether a pinned aws-lc-rs release closes either gap; if so, ship byte-compatible X-Wing and LAMPS composite as format v2. If not, v0.1 ships v1 labelled experimental and the gap moves to Milestone 4.
+- **Docs.** A migration guide with three before/after recipes: RSA-OAEP to `kem.seal`, ECDSA to `sig.sign`, enabling hybrid TLS in a Go server.
+
+**Out of MVP scope:** other languages, CI integration, policy engine, auto-fixes, X.509 issuance, FIPS validation.
+
+**Acceptance criteria**
+
+- [ ] Scanner finds every seeded RSA/ECC use in a test corpus of at least 20 real open-source Python and Go repos, with every miss and false positive logged. *(4 Dec 2026: corpus of 20 repos in `corpus/`, recall 0.991, precision 0.989; the 5 misses and 6 false positives are logged in `corpus/RESULTS.md` and checked in CI. Not every use is found yet: the remaining misses need type inference.)*
+- [x] Library passes NIST ML-KEM and ML-DSA known-answer tests and interoperates with OpenSSL 3.5 for the PQ components. *(4 Dec 2026: `crates/kyberpunk/tests/kat.rs`, `openssl_interop.rs`; our key parser also runs the FIPS 203 encapsulation-key check on load (aws-lc-rs runs it at encapsulation).)* Because our API never takes caller randomness, KATs run against the pinned backend (AWS-LC's own KAT suite, run in our CI), and our composition layer gets its own published test vectors: fixed keys and ciphertexts that must decrypt/verify across releases.
+- [x] Fuzzing of every parser runs in CI with no open crashes. *(4 Dec 2026: `fuzz/`, CI job `fuzz`.)*
+- [ ] An outside developer completes a recipe from the guide unaided in under 60 minutes (3 test users).
+- [ ] Tagged v0.1 release, signed, with SBOM and `SECURITY.md`, clearly labelled pre-audit. *(`SECURITY.md` done; the tag waits for Milestones 2 and 3, see below.)*
+
+**Release timing (decided 4 Dec 2026):** the v0.1 tag is not cut when Milestone 1 closes. It ships after Milestones 2 and 3 are done (Milestones 4 and 5 follow v0.1); the registries hold 0.0.1 name reservations until then.
+
+**Ranking in the MVP (added 4 Dec 2026):** the summary above promises ranked findings, but the policy engine is Milestone 3. Until then the scanner applies a fixed triage order: P1 key exchange, encryption, private keys and endpoints without hybrid TLS (harvest now, decrypt later); P2 other code use (signatures, key generation); P3 certificates and public keys.
+
+## Milestones 2 to 5
+
+Each milestone widens one axis: reach, judgement, trust, then infrastructure. Order can shift with user feedback, but Milestone 4 (audit) must land before anyone is told the library is production-ready.
+
+| Milestone | Theme | Key deliverables | Exit criteria |
+| --- | --- | --- | --- |
+| 2. Reach | More languages, CI | Scanner for Java, JavaScript/TypeScript, C/C++, Rust; bindings for Go, Java (JCA provider), Node; SARIF output; GitHub Action and GitLab template that fail a build on new RSA/ECC; discoverability for people and AI agents (README, problem-phrase recipes, Agent Skill, MCP server, `--json`, stable exit codes, `explain`, llms.txt, repo metadata; see `docs/tasks/discoverability.md`) | Scanner precision and recall measured per language on a public corpus; JCA provider usable through standard `Cipher` / `Signature` names; 5 external projects running it in CI |
+| 3. Judge | Policy and prioritisation | Policy profiles (NIST IR 8547, CNSA 2.0, BSI, custom YAML); risk scoring by data lifetime and exposure (harvest-now-decrypt-later first); codemods that rewrite common patterns to the library; size-impact warnings (keys, signatures, certificate chains, MTU) | Every finding carries a deadline and a fix; codemods proven on the corpus without breaking tests; a security lead can export a status report for one org |
+| 4. Trust | Assurance | External audit of library and scanner; continuous fuzzing in OSS-Fuzz; timing-leak checks in CI; optional OpenSSL 3.5 and mlkem-native backends; FIPS mode that only calls a FIPS 140-3 validated backend; byte-compatible X-Wing and LAMPS composite formats (if not done in M1), with v1 readers kept for old data; v1.0 API freeze | Audit findings fixed and report published; no known critical issues; semver 1.0 released |
+| 5. Infrastructure | Beyond application code | Checks and fixes for OpenSSL, nginx, HAProxy, OpenSSH, Kubernetes ingress and cert-manager; cloud KMS and HSM (PKCS#11) inventory; hybrid / composite X.509 tooling for private CAs; passive network scan from packet captures; progress dashboard | One reference org migrated end to end, with before/after CBOM showing the reduction |
+
+## Long-term roadmap
+
+The full target is a toolkit that can take any mid-sized organisation from first scan to zero quantum-vulnerable public-key crypto before the 2030 deprecation date.
+
+&#91;embedded content: roadmap · 5 milestones, 2 gates, long-term phase\]
+
+Everything after the v1.0 gate builds on an audited core; nothing before it is marketed as production-ready.
+
+| Area | Covered by M5 | Long-term target |
+| --- | --- | --- |
+| Algorithms | ML-KEM, ML-DSA, SLH-DSA, hybrids with X25519 / Ed25519 | FN-DSA once FIPS 206 is final; HQC as backup KEM once its standard is final; LMS / XMSS for firmware signing |
+| Languages | Python, Go, Java, JS/TS, C/C++, Rust | C#/.NET, Kotlin/Swift (mobile), PHP, Ruby |
+| Protocols | TLS 1.3 hybrid groups, X.509 for private CAs | SSH, IPsec/IKEv2, S/MIME and CMS, JWT/JOSE and COSE, MLS messaging, DNSSEC |
+| Infrastructure | Web servers, Kubernetes, cloud KMS, PKCS#11 HSMs | VPN appliances, load balancers, databases with TLS, code-signing pipelines |
+| Platforms | Linux, macOS, Windows | Embedded and IoT (no\_std Rust, small-footprint builds), WebAssembly |
+| Assurance | Audit, fuzzing, timing checks, FIPS mode via validated backend | Formal proofs for our composition layer; recurring audits per major version |
+| Ecosystem | CI action, SARIF, CycloneDX CBOM | Plugins for IDEs and code hosts; import from commercial scanners; hosting in an open foundation |
+
+## Success metrics, risks and open questions
+
+**Metrics**
+
+- Adoption: weekly downloads of the library and scanner; repos running the CI action.
+- Scanner quality: precision and recall per language on the public corpus, tracked per release.
+- Time to first fix: minutes from install to one RSA/ECC use replaced (target under 60).
+- Migration outcome: findings closed per org over time, from before/after CBOMs.
+
+**Risks**
+
+| Risk | Effect | Mitigation |
+| --- | --- | --- |
+| A bug in our composition layer breaks security | Loss of trust, possibly fatal for the project | Keep the layer thin, audit before 1.0, label pre-1.0 releases clearly |
+| Standards move (hybrid formats, OIDs, FN-DSA, HQC) | Format churn for early users | Versioned formats from day one; experimental flag for anything not final |
+| Big vendors ship equivalent scanners | Project loses its niche | Stay open, offline and vendor-neutral; integrate with their outputs instead of competing |
+| Scanner noise | Users ignore findings | Measure false positives per release; suppressions with reasons |
+| Maintainer bus factor | Project stalls | Seek a home in an open foundation (for example OpenSSF or the PQCA) once v1.0 ships |
+
+**Open questions**
+
+- Hybrid KEM construction: adopt the X-Wing combiner draft, HPKE with a hybrid KEM, or our own documented KDF combiner?
+- Licence: Apache-2.0 (matches PQ Code Package and AWS-LC) or dual MIT/Apache-2.0?
+- Team size and hours per week, which set real dates for each milestone.
+- Will this stay pure open source, or later carry a commercial layer (for example the dashboard) through your SL?
+
+* Trademark: "Kyberpunk" sounds identical to registered CYBERPUNK marks (CD Projekt in the EU and US, plus a US mark covering Class 9). Search EUIPO and TMview in Classes 9 and 42, and get legal advice before any commercial use.
+
+## References
+
+- NIST, [FIPS 203: ML-KEM](https://csrc.nist.gov/pubs/fips/203/final), [FIPS 204: ML-DSA](https://csrc.nist.gov/pubs/fips/204/final), [FIPS 205: SLH-DSA](https://csrc.nist.gov/pubs/fips/205/final) (2024).
+- Moody D, Perlner R, Regenscheid A, Robinson A, Cooper D (2026). [Transition to Post-Quantum Cryptography Standards, NIST IR 8547](https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf). doi:10.6028/NIST.IR.8547.
+- Cloud Security Alliance, [NIST IR 8547 Final: Post-Quantum Deadlines Become Vendor Requirements](https://labs.cloudsecurityalliance.org/research/csa-research-note-nist-ir8547-pqc-transition-20261030-csa-st/) (30 Oct 2026).
+- NIST, [FIPS 206 (FN-DSA) status update, Sixth PQC Standardization Conference](https://csrc.nist.gov/presentations/2025/fips-206-fn-dsa-falcon) (2025).
+- SecurityWeek, [NIST announces HQC as fifth standardized post-quantum algorithm](https://www.securityweek.com/nist-announces-hqc-as-fifth-standardized-post-quantum-algorithm/).
+- OpenSSL, [EVP\_PKEY-MLX-KEM: hybrid ML-KEM for TLS 1.3](https://docs.openssl.org/master/man7/EVP_PKEY-MLX-KEM).
+- PQ Code Package: [mlkem-native](https://github.com/pq-code-package/mlkem-native), [mldsa-native](https://github.com/pq-code-package/mldsa-native).
+- Open Quantum Safe, [liboqs security policy](https://openquantumsafe.org/liboqs/security.html) (prototype status of its integrations).
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/SECURITY.md
+
+# Security policy
+
+Kyberpunk is **pre-audit**. Do not rely on the library to protect production data
+until the external audit planned before v1.0 is complete and published.
+
+## Reporting a vulnerability
+
+Report privately through GitHub:
+[Report a vulnerability](https://github.com/bjornaer/kyberpunk/security/advisories/new)
+(Security tab, "Report a vulnerability"). Please do not open a public issue.
+
+Include what you found, how to reproduce it, and the affected version or commit.
+
+## What happens next
+
+- We acknowledge your report within 7 days.
+- We aim to ship a fix within 90 days of the report.
+- We disclose publicly 90 days after the report, or earlier once a fix is
+  released, whichever comes first. If a fix needs longer, we agree a new date
+  with you before the 90 days run out.
+- We credit you in the advisory unless you ask us not to.
+
+## Scope
+
+In scope: the `kyberpunk` library (composition, encodings, key handling), its
+Python bindings, and the `kyberpunk` scanner (parsers, anything that could
+make it execute or exfiltrate data, or miss findings in a way an attacker can
+force).
+
+Bugs in the cryptographic primitives belong to the backend we use
+([AWS-LC](https://github.com/aws/aws-lc/security/policy)); tell us too, so we
+can pin a fixed version.
+
+---
+
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/corpus/RESULTS.md
+
+# Corpus results
+
+Generated by `python3 corpus/run.py`. Do not edit by hand.
+
+Recall 1908/1913 = 0.997, precision 1908/1914 = 0.997
+
+| language | recall | precision |
+| --- | --- | --- |
+| python | 297/299 = 0.993 | 297/303 = 0.980 |
+| go | 267/270 = 0.989 | 267/267 = 1.000 |
+| java | 465/465 = 1.000 | 465/465 = 1.000 |
+| js | 124/124 = 1.000 | 124/124 = 1.000 |
+| c | 523/523 = 1.000 | 523/523 = 1.000 |
+| rust | 232/232 = 1.000 | 232/232 = 1.000 |
+
+| repo | lang | expected | found | missed | false positives |
+| --- | --- | --- | --- | --- | --- |
+| pyjwt | python | 66 | 66 | 0 | 0 |
+| python-jose | python | 43 | 43 | 0 | 4 |
+| josepy | python | 38 | 38 | 0 | 0 |
+| py_webauthn | python | 19 | 19 | 0 | 0 |
+| paramiko | python | 69 | 69 | 0 | 0 |
+| pyopenssl | python | 11 | 11 | 0 | 0 |
+| trustme | python | 2 | 2 | 0 | 0 |
+| jwcrypto | python | 43 | 41 | 2 | 2 |
+| requests | python | 8 | 8 | 0 | 0 |
+| flask | python | 0 | 0 | 0 | 0 |
+| golang-jwt | go | 41 | 41 | 0 | 0 |
+| go-jose | go | 155 | 152 | 3 | 0 |
+| mkcert | go | 3 | 3 | 0 | 0 |
+| age | go | 36 | 36 | 0 | 0 |
+| minica | go | 4 | 4 | 0 | 0 |
+| certmagic | go | 19 | 19 | 0 | 0 |
+| oauth2 | go | 11 | 11 | 0 | 0 |
+| gliderlabs-ssh | go | 1 | 1 | 0 | 0 |
+| cobra | go | 0 | 0 | 0 | 0 |
+| gorilla-mux | go | 0 | 0 | 0 | 0 |
+| jjwt | java | 105 | 105 | 0 | 0 |
+| java-jwt | java | 43 | 43 | 0 | 0 |
+| fusionauth-jwt | java | 134 | 134 | 0 | 0 |
+| sshj | java | 183 | 183 | 0 | 0 |
+| gson | java | 0 | 0 | 0 | 0 |
+| jose | js | 31 | 31 | 0 | 0 |
+| node-jws | js | 0 | 0 | 0 | 0 |
+| simplewebauthn | js | 16 | 16 | 0 | 0 |
+| ssh2 | js | 77 | 77 | 0 | 0 |
+| express | js | 0 | 0 | 0 | 0 |
+| minisign | c | 8 | 8 | 0 | 0 |
+| nginx | c | 13 | 13 | 0 | 0 |
+| libssh | c | 404 | 404 | 0 | 0 |
+| openvpn | c | 98 | 98 | 0 | 0 |
+| cjson | c | 0 | 0 | 0 | 0 |
+| rage | rust | 30 | 30 | 0 | 0 |
+| jsonwebtoken | rust | 68 | 68 | 0 | 0 |
+| russh | rust | 63 | 63 | 0 | 0 |
+| rcgen | rust | 71 | 71 | 0 | 0 |
+| serde-json | rust | 0 | 0 | 0 | 0 |
+
+## Misses and false positives
+
+- FP python-jose: `tests/algorithms/test_EC.py:146` (EC key method key.sign (heuristic))
+- FP python-jose: `tests/algorithms/test_EC.py:198` (EC key method key.sign (heuristic))
+- FP python-jose: `tests/algorithms/test_EC.py:201` (EC key method public_key.verify (heuristic))
+- FP python-jose: `tests/algorithms/test_EC.py:202` (EC key method public_key.verify (heuristic))
+- MISS jwcrypto: `jwcrypto/jwa.py:426`
+- MISS jwcrypto: `jwcrypto/jwa.py:432`
+- FP jwcrypto: `jwcrypto/jwa.py:1007` (RSA/ECC key method pkey.verify (heuristic))
+- FP jwcrypto: `jwcrypto/jwa.py:999` (RSA/ECC key method skey.sign (heuristic))
+- MISS go-jose: `cryptosigner/cryptosigner.go:109`
+- MISS go-jose: `cryptosigner/cryptosigner.go:127`
+- MISS go-jose: `cryptosigner/cryptosigner.go:149`

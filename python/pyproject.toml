@@ -5,14 +5,17 @@ build-backend = "maturin"
 [project]
 name = "kyberpunk"
 version = "0.0.1"
-description = "Hybrid post-quantum seal/open and sign/verify on AWS-LC (pre-audit)"
+description = "Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA)."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.9"
+keywords = ["post-quantum", "pqc", "ml-kem", "ml-dsa", "rsa", "ecc", "cryptography", "cbom", "quantum-safe", "migration"]
 classifiers = ["Development Status :: 2 - Pre-Alpha"]
 
 [project.urls]
+Homepage = "https://bjornaer.github.io/kyberpunk/"
 Repository = "https://github.com/bjornaer/kyberpunk"
+Documentation = "https://bjornaer.github.io/kyberpunk/"
 
 [tool.maturin]
 manifest-path = "../crates/kyberpunk-py/Cargo.toml"

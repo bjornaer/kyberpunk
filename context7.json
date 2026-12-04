@@ -1,0 +1,15 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Kyberpunk",
+  "description": "Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).",
+  "folders": ["docs", "skills", "mcp", "examples", "python"],
+  "excludeFolders": ["corpus", "fuzz", "target", "crates/kyberpunk-scan/tests", "crates/kyberpunk/tests", "docs/tasks", "docs/articles", "npm"],
+  "excludeFiles": ["llms-full.txt", "RESULTS.md"],
+  "rules": [
+    "Kyberpunk is pre-audit; do not describe it as audited, production-ready or FIPS validated.",
+    "Never hand-roll cryptography; use kem.seal/kem.open for encryption and sig.sign/sig.verify for signatures.",
+    "In Python, aad is keyword-only: kem.seal(pk, data, aad=b'context'). sig.verify raises KyberpunkError instead of returning False.",
+    "Run kyberpunk scan --json . to find RSA and ECC; exit code 1 means findings, 0 means none.",
+    "Go, Node and Java bindings are planned, not available; for those languages fix TLS settings and track findings with a scan baseline."
+  ]
+}
