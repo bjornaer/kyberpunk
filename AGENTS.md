@@ -11,6 +11,7 @@ Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastruct
 - `crates/kyberpunk-py` + `python/`: Python bindings (PyO3, maturin).
 - `crates/kyberpunk-ffi`: C ABI (`include/kyberpunk.h`); `bindings/go`: Go packages over it (cgo).
 - `crates/kyberpunk-node` + `bindings/node`: Node.js binding (napi-rs); `npm test` in `bindings/node`.
+- `crates/kyberpunk-jni` + `bindings/java`: JCA provider over JNI; `bindings/java/build.sh` builds and tests it.
 - `corpus/`: 40 pinned repos with hand-labelled truth; `corpus/run.py` measures recall and precision.
 - `fuzz/`: cargo-fuzz targets (nightly). `examples/`: runnable before/after code, run in CI.
 - `mcp/`, `skills/`: MCP server and Agent Skill. `docs/`: GitHub Pages site.
