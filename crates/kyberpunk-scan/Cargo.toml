@@ -3,7 +3,12 @@ name = "kyberpunk-scan"
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
-description = "Offline scanner for quantum-vulnerable public-key crypto (pre-audit)"
+homepage = "https://bjornaer.github.io/kyberpunk/"
+repository = "https://github.com/bjornaer/kyberpunk"
+documentation = "https://bjornaer.github.io/kyberpunk/"
+keywords = ["post-quantum", "cbom", "rsa", "ecc", "quantum-safe"]
+categories = ["cryptography", "command-line-utilities"]
+description = "Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA)."
 
 [dependencies]
 data-encoding = "2.11.1"

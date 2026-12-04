@@ -120,10 +120,15 @@ fn migration_examples() {
         .output()
         .unwrap();
     let s = String::from_utf8(out.stdout).unwrap();
-    for f in ["rsa_oaep_after.py", "ecdsa_after.py", "server.go"] {
+    for f in [
+        "rsa_oaep_after.py",
+        "ecdsa_after.py",
+        "ecdh_after.py",
+        "server.go",
+    ] {
         assert!(!s.contains(f), "{f} should scan clean:\n{s}");
     }
-    for f in ["rsa_oaep_before.py", "ecdsa_before.py"] {
+    for f in ["rsa_oaep_before.py", "ecdsa_before.py", "ecdh_before.py"] {
         assert!(s.contains(f), "{f} should be flagged:\n{s}");
     }
 }

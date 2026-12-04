@@ -41,3 +41,17 @@ Findings are sorted by priority (1, 2, 3, then 0).
 
 Other formats: `--format sarif` (SARIF 2.1.0, for code scanning) and
 `--cbom FILE` (CycloneDX 1.6 CBOM, written alongside any format).
+
+## `kyberpunk explain --json RULE` (`kyberpunk.explain/1`)
+
+```json
+{
+  "schema": "kyberpunk.explain/1",
+  "id": "KP001",
+  "name": "code-key-exchange-or-encryption",
+  "title": "Quantum-vulnerable key exchange or public-key encryption in code",
+  "why": "...",
+  "fix": "...",
+  "guide": "https://bjornaer.github.io/kyberpunk/migration-guide.html"
+}
+```

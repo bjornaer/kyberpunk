@@ -1,0 +1,30 @@
+name: False positive
+description: The scanner reported something that is not quantum-vulnerable crypto.
+labels: [scanner, false-positive]
+body:
+  - type: input
+    id: finding
+    attributes:
+      label: Finding
+      description: The line from `kyberpunk scan`, or the finding ID from `--json`.
+      placeholder: "P2 code        RSA                      ./src/app.py:12 (call rsa.generate_private_key)"
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Code
+      description: The flagged line with a few lines of context, or a minimal snippet that reproduces it.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it is not a use
+      description: For example, a local function with the same name, a comment, a post-quantum algorithm.
+  - type: input
+    id: version
+    attributes:
+      label: Kyberpunk version or commit
+      placeholder: "kyberpunk --version"

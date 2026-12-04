@@ -2,7 +2,7 @@
 
 ```
 kyberpunk scan [--format text|json|sarif] [--json] [--cbom FILE] [--tls HOST[:PORT]]... [PATH]...
-kyberpunk explain RULE-OR-FINDING-ID
+kyberpunk explain [--json] RULE-OR-FINDING-ID
 kyberpunk --help | --version
 ```
 

@@ -1,8 +1,5 @@
 name: Post-quantum readiness check
-description: >-
-  Kyberpunk finds RSA and elliptic-curve cryptography in your code and
-  infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
-  Scans the repository, uploads SARIF to code scanning, and fails on new findings.
+description: "Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA). Scans the repository, uploads SARIF to code scanning, and fails on new findings."
 author: bjornaer
 branding:
   icon: shield

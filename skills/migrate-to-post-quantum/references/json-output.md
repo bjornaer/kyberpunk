@@ -1,0 +1,57 @@
+# JSON output (`kyberpunk.scan/1`)
+
+`kyberpunk scan --json PATH` (or `--format json`) prints one JSON object.
+The `schema` field is versioned: fields may be added within `kyberpunk.scan/1`,
+but never removed or changed in meaning. Breaking changes get `kyberpunk.scan/2`.
+
+```json
+{
+  "schema": "kyberpunk.scan/1",
+  "tool": {"name": "kyberpunk", "version": "0.1.0"},
+  "summary": {"total": 7, "vulnerable": 7, "p1": 3, "p2": 3, "p3": 1},
+  "findings": [
+    {
+      "id": "KP001:./orders/crypto.py:10",
+      "rule": "KP001",
+      "priority": 1,
+      "vulnerable": true,
+      "kind": "code",
+      "algorithm": "RSA",
+      "location": "./orders/crypto.py",
+      "line": 10,
+      "detail": "call padding.OAEP, call padding.MGF1"
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | `RULE:location[:line]`. Stable for the same tree; pass it to `kyberpunk explain`. |
+| `rule` | Rule ID, see [rules](cli.md#rules). |
+| `priority` | 1 (harvest now, decrypt later), 2 (signatures, other code), 3 (certificates, public keys), 0 (not vulnerable). |
+| `vulnerable` | `false` only for post-quantum or hybrid assets, listed for inventory. |
+| `kind` | `code`, `private-key`, `public-key`, `certificate`, `endpoint`. |
+| `algorithm` | For example `RSA-2048`, `EC P-256`, `Ed25519`, `TLS key exchange X25519`. |
+| `location` | File path as scanned, `host:port` for endpoints, `host:port chain[i]` for their certificates. |
+| `line` | 1-based line for code findings, otherwise `null`. |
+| `detail` | Human-readable evidence (calls on the line, certificate subject and expiry). Free text; do not parse. |
+
+Findings are sorted by priority (1, 2, 3, then 0).
+
+Other formats: `--format sarif` (SARIF 2.1.0, for code scanning) and
+`--cbom FILE` (CycloneDX 1.6 CBOM, written alongside any format).
+
+## `kyberpunk explain --json RULE` (`kyberpunk.explain/1`)
+
+```json
+{
+  "schema": "kyberpunk.explain/1",
+  "id": "KP001",
+  "name": "code-key-exchange-or-encryption",
+  "title": "Quantum-vulnerable key exchange or public-key encryption in code",
+  "why": "...",
+  "fix": "...",
+  "guide": "https://bjornaer.github.io/kyberpunk/migration-guide.html"
+}
+```

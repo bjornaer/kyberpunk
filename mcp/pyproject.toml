@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kyberpunk-mcp"
+version = "0.0.1"
+description = "Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA)."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.9"
+keywords = ["post-quantum", "pqc", "ml-kem", "ml-dsa", "rsa", "ecc", "cryptography", "cbom", "quantum-safe", "migration", "mcp"]
+classifiers = ["Development Status :: 2 - Pre-Alpha"]
+
+[project.urls]
+Homepage = "https://bjornaer.github.io/kyberpunk/"
+Repository = "https://github.com/bjornaer/kyberpunk"
+Documentation = "https://bjornaer.github.io/kyberpunk/"
+
+[project.scripts]
+kyberpunk-mcp = "kyberpunk_mcp:main"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["kyberpunk_mcp.py"]
