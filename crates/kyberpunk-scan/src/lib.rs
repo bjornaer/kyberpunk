@@ -11,6 +11,7 @@ pub mod report;
 pub mod risk;
 pub mod rules;
 pub mod rust;
+pub mod size;
 pub mod source;
 pub mod tls;
 

@@ -43,6 +43,7 @@ pub fn json(findings: &[Finding], ctx: &Context) -> Value {
             "disallowed_after": policy.deadline(f).and_then(|d| d.disallowed_after),
             "fix": f.vulnerable.then(|| f.rule().fix),
             "risk": ctx.config.assess(policy, f, ctx.year),
+            "size_impact": crate::size::impact(f),
         })).collect::<Vec<_>>(),
     })
 }
@@ -101,6 +102,7 @@ pub fn sarif(findings: &[Finding], ctx: &Context) -> Value {
                     "priority": f.priority(),
                     "deadline": policy.deadline(f).map(|d| d.migrate_by),
                     "policy": policy.name,
+                    "size_impact": crate::size::impact(f).map(|s| s.note),
                 },
             })
         })
