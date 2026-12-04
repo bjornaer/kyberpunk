@@ -35,6 +35,9 @@ P2 code        EC                       examples/demo/orders/crypto.py:16 (key m
 P3 certificate RSA-2048                 examples/demo/certs/server.crt (subject=CN=orders.internal; expires=Dec  1 14:45:54 2036 +00:00; signed with sha256WithRSAEncryption)
 
 7 quantum-vulnerable of 7 crypto assets found (P1 3, P2 3, P3 1)
+P1 key exchange, encryption, private keys (harvest now, decrypt later); P2 signatures and other code; P3 certificates and public keys
+Deadlines (NIST IR 8547): migrate 7 by 2030-12-31
+Why and how to fix: kyberpunk explain KP001 (rule IDs in --format json)
 ```
 
 ![kyberpunk scan and explain on the demo service](docs/assets/scan-demo.gif)
