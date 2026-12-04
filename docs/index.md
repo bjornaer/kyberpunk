@@ -7,3 +7,4 @@ Pre-audit. Source: [github.com/bjornaer/kyberpunk](https://github.com/bjornaer/k
 - [Your RSA keys have an expiry date. Here is how to find them.](articles/rsa-keys-expiry-date.html) (draft)
 - [Project spec and roadmap](SPEC.html)
 - [Wire formats](FORMAT.html)
+- [Migration guide](migration-guide.html): RSA-OAEP to kem.seal, ECDSA to sig.sign, hybrid TLS in Go

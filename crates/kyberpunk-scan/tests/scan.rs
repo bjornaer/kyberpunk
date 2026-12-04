@@ -109,3 +109,20 @@ fn source() {
     want.sort();
     assert_eq!(got, want, "{s}");
 }
+
+/// The migration guide's "after" code must scan clean; "before" must not.
+#[test]
+fn migration_examples() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples");
+    let out = Command::new(env!("CARGO_BIN_EXE_kyberpunk"))
+        .args(["scan", dir])
+        .output()
+        .unwrap();
+    let s = String::from_utf8(out.stdout).unwrap();
+    for f in ["rsa_oaep_after.py", "ecdsa_after.py", "server.go"] {
+        assert!(!s.contains(f), "{f} should scan clean:\n{s}");
+    }
+    for f in ["rsa_oaep_before.py", "ecdsa_before.py"] {
+        assert!(s.contains(f), "{f} should be flagged:\n{s}");
+    }
+}
