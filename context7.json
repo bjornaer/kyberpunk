@@ -10,6 +10,6 @@
     "Never hand-roll cryptography; use kem.seal/kem.open for encryption and sig.sign/sig.verify for signatures.",
     "In Python, aad is keyword-only: kem.seal(pk, data, aad=b'context'). sig.verify raises KyberpunkError instead of returning False.",
     "Run kyberpunk scan --json . to find RSA and ECC; exit code 1 means findings, 0 means none.",
-    "Go, Node and Java bindings are planned, not available; for those languages fix TLS settings and track findings with a scan baseline."
+    "Bindings exist for Rust, Python, Go (bindings/go, kem and sig packages) and C (crates/kyberpunk-ffi); Node and Java are planned, so for those fix TLS settings and track findings with a scan baseline."
   ]
 }

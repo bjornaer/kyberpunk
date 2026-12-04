@@ -1,8 +1,8 @@
 # Replace RSA with post-quantum crypto in Go
 
-Your Go service uses `crypto/rsa`, `crypto/ecdsa` or `crypto/ecdh`, or configures TLS. Go's standard library already speaks hybrid post-quantum TLS; the application-level library is a different story.
+Your Go service uses `crypto/rsa`, `crypto/ecdsa` or `crypto/ecdh`, or configures TLS. Go's standard library already speaks hybrid post-quantum TLS; for application-level encryption and signatures, Kyberpunk's `kem` and `sig` packages replace RSA and ECDSA.
 
-**Status:** Kyberpunk's Go bindings are planned (Milestone 2), not available yet. Today you can find every use in Go and fix TLS.
+Kyberpunk's Go packages (`kem`, `sig`) are built on its C ABI and need a clone of the repository to build until v0.1 ([bindings/go](https://github.com/bjornaer/kyberpunk/tree/main/bindings/go)).
 
 ## Find it
 
@@ -19,7 +19,28 @@ P1 code        TLS ECDHE (no X25519MLKEM768) ./main.go:19 (tls.Config CurvePrefe
 
 Import aliases (`myrsa "crypto/rsa"`), key-struct literals (`&rsa.PublicKey{...}`) and `x509.ParsePKCS1PrivateKey` are found too.
 
-## Fix TLS now
+## Replace RSA-OAEP
+
+Before:
+
+```go
+key, _ := rsa.GenerateKey(rand.Reader, 3072)
+ct, _ := rsa.EncryptOAEP(sha256.New(), rand.Reader, &key.PublicKey, secret, []byte("orders-v1"))
+pt, _ := rsa.DecryptOAEP(sha256.New(), rand.Reader, key, ct, []byte("orders-v1"))
+```
+
+After (tested in [`bindings/go/kem`](https://github.com/bjornaer/kyberpunk/tree/main/bindings/go/kem)):
+
+```go
+pk, sk, err := kem.GenerateKeypair()           // X25519 + ML-KEM-768
+ct, err := kem.Seal(pk, secret, []byte("orders-v1"))
+pt, err := kem.Open(sk, ct, []byte("orders-v1")) // kem.ErrFailed if altered
+sk.Wipe()
+```
+
+Signatures: `sig.GenerateKeypair`, `sig.Sign`, `sig.Verify` replace `ecdsa.SignASN1` / `rsa.SignPSS`.
+
+## Fix TLS
 
 Before:
 
@@ -52,5 +73,5 @@ ok endpoint    TLS key exchange X25519MLKEM768 your-host:443
 
 ## Next steps
 
-- Application-level RSA/ECDSA in Go: until the bindings exist, keep a list with `kyberpunk scan --json` and track it in CI with a [baseline](../ci.md) so no new uses appear.
+- Track remaining findings in CI with a [baseline](../ci.md) so no new uses appear.
 - [Migration guide, section 3](../migration-guide.md)

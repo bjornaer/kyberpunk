@@ -9,6 +9,7 @@ Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastruct
 - `crates/kyberpunk`: the library (Rust). `kem` (X25519 + ML-KEM-768 + ChaCha20-Poly1305) and `sig` (ML-DSA-65 + Ed25519). Formats: `docs/FORMAT.md`.
 - `crates/kyberpunk-scan`: the scanner library and the `kyberpunk` binary. One module per language (`source.rs` Python/Go, `java.rs`, `js.rs`, `c.rs`, `rust.rs`), `files.rs` for keys and certificates, `tls.rs` for endpoints, `rules.rs` for rule IDs.
 - `crates/kyberpunk-py` + `python/`: Python bindings (PyO3, maturin).
+- `crates/kyberpunk-ffi`: C ABI (`include/kyberpunk.h`); `bindings/go`: Go packages over it (cgo).
 - `corpus/`: 40 pinned repos with hand-labelled truth; `corpus/run.py` measures recall and precision.
 - `fuzz/`: cargo-fuzz targets (nightly). `examples/`: runnable before/after code, run in CI.
 - `mcp/`, `skills/`: MCP server and Agent Skill. `docs/`: GitHub Pages site.

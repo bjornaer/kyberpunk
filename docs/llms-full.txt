@@ -49,7 +49,7 @@ Output formats: text, JSON (`--json`), SARIF 2.1.0 (`--format sarif`) and a Cycl
 
 **Judge.** Each finding has a rule ID and a priority: P1 for anything exposed to "harvest now, decrypt later" (key exchange, encryption, private keys, endpoints without hybrid TLS), P2 for signatures and other code, P3 for certificates and public keys. `kyberpunk explain KP001` prints why a rule matters and how to fix it. Planned: policy profiles that map each finding to the NIST IR 8547, CNSA 2.0 or BSI deadlines, and risk scoring by data lifetime and exposure.
 
-**Replace.** A small library, in Rust and Python, whose default is hybrid: X25519 + ML-KEM-768 for encryption, ML-DSA-65 + Ed25519 for signatures. Keys are typed, nonces and randomness are never caller-supplied, and every key, ciphertext and signature carries a format version and algorithm ID ([formats](docs/FORMAT.md)). Planned: Go, Node and Java (JCA) bindings, and codemods that rewrite common patterns.
+**Replace.** A small library, in Rust, Python and Go (plus a C ABI), whose default is hybrid: X25519 + ML-KEM-768 for encryption, ML-DSA-65 + Ed25519 for signatures. Keys are typed, nonces and randomness are never caller-supplied, and every key, ciphertext and signature carries a format version and algorithm ID ([formats](docs/FORMAT.md)). Planned: Node and Java (JCA) bindings, and codemods that rewrite common patterns.
 
 ## Before and after
 
@@ -111,7 +111,7 @@ Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`
 | --- | --- | --- |
 | Scanner | Python, Go, Java, JS/TS, C/C++, Rust; PEM/DER/OpenSSH keys and certificates; TLS endpoints; text, JSON, SARIF, CBOM | More languages (C#, Kotlin, Swift, PHP, Ruby); infrastructure config (nginx, OpenSSH, Kubernetes) |
 | Judge | Fixed P1/P2/P3 priority, rule IDs, `explain` | Policy profiles (NIST IR 8547, CNSA 2.0, BSI, custom), risk scoring, codemods, size-impact warnings |
-| Library | Rust and Python: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC | Go, Node, Java (JCA) bindings; standard-compatible formats (X-Wing, LAMPS composite) |
+| Library | Rust, Python, Go and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC | Node and Java (JCA) bindings; standard-compatible formats (X-Wing, LAMPS composite) |
 | CI | GitHub Action and GitLab template with SARIF and baseline | Release binaries, Marketplace listing |
 | Assurance | NIST known-answer tests, OpenSSL interop, fuzzing in CI | External audit, OSS-Fuzz, timing-leak checks, FIPS mode |
 
@@ -444,9 +444,9 @@ Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/r
 
 # Replace RSA with post-quantum crypto in Go
 
-Your Go service uses `crypto/rsa`, `crypto/ecdsa` or `crypto/ecdh`, or configures TLS. Go's standard library already speaks hybrid post-quantum TLS; the application-level library is a different story.
+Your Go service uses `crypto/rsa`, `crypto/ecdsa` or `crypto/ecdh`, or configures TLS. Go's standard library already speaks hybrid post-quantum TLS; for application-level encryption and signatures, Kyberpunk's `kem` and `sig` packages replace RSA and ECDSA.
 
-**Status:** Kyberpunk's Go bindings are planned (Milestone 2), not available yet. Today you can find every use in Go and fix TLS.
+Kyberpunk's Go packages (`kem`, `sig`) are built on its C ABI and need a clone of the repository to build until v0.1 ([bindings/go](https://github.com/bjornaer/kyberpunk/tree/main/bindings/go)).
 
 ## Find it
 
@@ -463,7 +463,28 @@ P1 code        TLS ECDHE (no X25519MLKEM768) ./main.go:19 (tls.Config CurvePrefe
 
 Import aliases (`myrsa "crypto/rsa"`), key-struct literals (`&rsa.PublicKey{...}`) and `x509.ParsePKCS1PrivateKey` are found too.
 
-## Fix TLS now
+## Replace RSA-OAEP
+
+Before:
+
+```go
+key, _ := rsa.GenerateKey(rand.Reader, 3072)
+ct, _ := rsa.EncryptOAEP(sha256.New(), rand.Reader, &key.PublicKey, secret, []byte("orders-v1"))
+pt, _ := rsa.DecryptOAEP(sha256.New(), rand.Reader, key, ct, []byte("orders-v1"))
+```
+
+After (tested in [`bindings/go/kem`](https://github.com/bjornaer/kyberpunk/tree/main/bindings/go/kem)):
+
+```go
+pk, sk, err := kem.GenerateKeypair()           // X25519 + ML-KEM-768
+ct, err := kem.Seal(pk, secret, []byte("orders-v1"))
+pt, err := kem.Open(sk, ct, []byte("orders-v1")) // kem.ErrFailed if altered
+sk.Wipe()
+```
+
+Signatures: `sig.GenerateKeypair`, `sig.Sign`, `sig.Verify` replace `ecdsa.SignASN1` / `rsa.SignPSS`.
+
+## Fix TLS
 
 Before:
 
@@ -496,7 +517,7 @@ ok endpoint    TLS key exchange X25519MLKEM768 your-host:443
 
 ## Next steps
 
-- Application-level RSA/ECDSA in Go: until the bindings exist, keep a list with `kyberpunk scan --json` and track it in CI with a [baseline](../ci.md) so no new uses appear.
+- Track remaining findings in CI with a [baseline](../ci.md) so no new uses appear.
 - [Migration guide, section 3](../migration-guide.md)
 
 ---
@@ -900,7 +921,7 @@ Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/skills/migrate
 name: migrate-to-post-quantum
 description: Find and replace RSA and elliptic-curve cryptography with hybrid post-quantum crypto using Kyberpunk. Use when the user asks to remove or replace RSA, ECC, ECDH, ECDSA, EdDSA or Ed25519, to make code quantum-safe, post-quantum or PQC-ready, to prepare for the NIST IR 8547 deadlines (2030/2035), to inventory cryptography (CBOM), or to block new RSA/ECC in CI. Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
 license: Apache-2.0
-compatibility: Needs the kyberpunk CLI (cargo install --locked --git https://github.com/bjornaer/kyberpunk kyberpunk-scan). The library is Rust and Python; Go, Node and Java bindings are planned.
+compatibility: Needs the kyberpunk CLI (cargo install --locked --git https://github.com/bjornaer/kyberpunk kyberpunk-scan). The library is Rust, Python, Go and C; Node and Java bindings are planned.
 metadata:
   project: https://github.com/bjornaer/kyberpunk
   status: pre-audit
@@ -947,7 +968,7 @@ cryptography itself, and neither should you.
   must be re-encrypted or when old keys must stay for reading or verifying.
 - Signature rollout: ship verifiers that accept the new signatures before
   switching signers.
-- If the language has no Kyberpunk binding yet (Go, Java, Node, C), do not
+- If the language has no Kyberpunk binding yet (Java, Node), do not
   invent one: fix TLS settings, list the remaining findings, and suggest a
   baseline so they don't grow.
 - Findings marked `(heuristic)` in `detail` are guesses from variable names;
