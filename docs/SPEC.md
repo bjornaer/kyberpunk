@@ -86,11 +86,11 @@ The MVP proves the full loop on a narrow slice: a developer scans a Python or Go
 
 **Acceptance criteria**
 
-- [ ] Scanner finds every seeded RSA/ECC use in a test corpus of at least 20 real open-source Python and Go repos, with every miss and false positive logged.
-- [ ] Library passes NIST ML-KEM and ML-DSA known-answer tests and interoperates with OpenSSL 3.5 for the PQ components. Because our API never takes caller randomness, KATs run against the pinned backend (AWS-LC's own KAT suite, run in our CI), and our composition layer gets its own published test vectors: fixed keys and ciphertexts that must decrypt/verify across releases.
-- [ ] Fuzzing of every parser runs in CI with no open crashes.
+- [ ] Scanner finds every seeded RSA/ECC use in a test corpus of at least 20 real open-source Python and Go repos, with every miss and false positive logged. *(4 Dec 2026: corpus of 20 repos in `corpus/`, recall 0.991, precision 0.989; the 5 misses and 6 false positives are logged in `corpus/RESULTS.md` and checked in CI. Not every use is found yet: the remaining misses need type inference.)*
+- [x] Library passes NIST ML-KEM and ML-DSA known-answer tests and interoperates with OpenSSL 3.5 for the PQ components. *(4 Dec 2026: `crates/kyberpunk/tests/kat.rs`, `openssl_interop.rs`; the KATs found a missing FIPS 203 key check in aws-lc-rs, now enforced in our layer.)* Because our API never takes caller randomness, KATs run against the pinned backend (AWS-LC's own KAT suite, run in our CI), and our composition layer gets its own published test vectors: fixed keys and ciphertexts that must decrypt/verify across releases.
+- [x] Fuzzing of every parser runs in CI with no open crashes. *(4 Dec 2026: `fuzz/`, CI job `fuzz`.)*
 - [ ] An outside developer completes a recipe from the guide unaided in under 60 minutes (3 test users).
-- [ ] Tagged v0.1 release, signed, with SBOM and `SECURITY.md`, clearly labelled pre-audit.
+- [ ] Tagged v0.1 release, signed, with SBOM and `SECURITY.md`, clearly labelled pre-audit. *(`SECURITY.md` done; the tag waits for Milestones 2 and 3, see below.)*
 
 **Release timing (decided 4 Dec 2026):** the v0.1 tag is not cut when Milestone 1 closes. It ships after Milestones 2 and 3 are done (Milestones 4 and 5 follow v0.1); the registries hold 0.0.1 name reservations until then.
 
