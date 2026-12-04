@@ -4,6 +4,9 @@ Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastruct
 
 Pre-audit. Source: [github.com/bjornaer/kyberpunk](https://github.com/bjornaer/kyberpunk).
 
+- [Recipes](recipes/index.html): one page per problem
+- [Prompt recipes for AI agents](prompt-recipes.html)
+- [llms.txt](llms.txt) and [llms-full.txt](llms-full.txt)
 - [Your RSA keys have an expiry date. Here is how to find them.](articles/rsa-keys-expiry-date.html) (draft)
 - [Project spec and roadmap](SPEC.html)
 - [Wire formats](FORMAT.html)
