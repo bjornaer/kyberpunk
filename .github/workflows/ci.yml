@@ -35,6 +35,16 @@ jobs:
           .venv/bin/pip install maturin==1.16.0
           (cd python && VIRTUAL_ENV=../.venv ../.venv/bin/maturin develop --locked)
           .venv/bin/python -m unittest discover -s python/tests -v
+      - name: Migration guide recipes (Python)
+        run: |
+          .venv/bin/pip install cryptography==51.0.0
+          for f in examples/python/*.py; do .venv/bin/python "$f"; done
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: examples/go-hybrid-tls/go.mod
+      - name: Migration guide recipe (Go hybrid TLS)
+        working-directory: examples/go-hybrid-tls
+        run: go vet ./... && go test ./...
 
   corpus:
     runs-on: ubuntu-24.04
