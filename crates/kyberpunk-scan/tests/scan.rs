@@ -215,3 +215,45 @@ fn javascript_typescript() {
     want.sort();
     assert_eq!(got, want);
 }
+
+#[test]
+fn c_cpp() {
+    let out = Command::new(env!("CARGO_BIN_EXE_kyberpunk"))
+        .args([
+            "scan",
+            "--json",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/c"),
+        ])
+        .output()
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let mut got: Vec<String> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| {
+            let file = f["location"]
+                .as_str()
+                .unwrap()
+                .rsplit('/')
+                .next()
+                .unwrap()
+                .to_owned();
+            format!("{file}:{} {}", f["line"], f["algorithm"].as_str().unwrap())
+        })
+        .collect();
+    got.sort();
+    let mut want = vec![
+        "tls.c:9 RSA",
+        "tls.c:10 RSA",
+        "tls.c:11 EC/EC P-256",
+        "tls.c:12 X25519",
+        "tls.c:13 RSA",
+        "tls.c:14 TLS ECDHE (no X25519MLKEM768)",
+        "tls.c:16 X25519",
+        "tls.c:17 Ed25519",
+        "types_only.h:1 ECDSA",
+    ];
+    want.sort();
+    assert_eq!(got, want);
+}

@@ -1,6 +1,7 @@
 //! `kyberpunk scan`: offline inventory of quantum-vulnerable public-key crypto.
 //! Never touches the network except for an explicit endpoint probe.
 
+pub mod c;
 pub mod cbom;
 pub mod files;
 pub mod java;

@@ -1,6 +1,6 @@
 # Scanner corpus
 
-30 real open-source repos (10 Python, 10 Go, 5 Java, 5 JavaScript/TypeScript), pinned by commit in `repos.json`.
+35 real open-source repos (10 Python, 10 Go, 5 Java, 5 JavaScript/TypeScript, 5 C), pinned by commit in `repos.json`.
 flask, cobra and gorilla/mux are negative controls (no expected findings);
 requests only has test certificates. `truth/<repo>.txt` lists every expected finding; `run.py` scans the
 corpus and writes `RESULTS.md` with recall, precision and every miss and false
@@ -89,3 +89,26 @@ independent grep for crypto API names (every hit reviewed; none was a use the
 scanner missed) and for PEM blocks. PEM blocks were also checked by hand: one
 test file holds a "certificate" whose base64 decodes to placeholder text, and
 is not key material. The same limit as Java applies to the JS numbers.
+
+## C / C++
+
+C crypto APIs are global names. Rule 2 for C: calls to algorithm-specific
+functions of OpenSSL/BoringSSL (`RSA_*`, `EC_KEY_*`, `ECDSA_*`,
+`ECDH_compute_key`, `DH_*`, `PEM_read_bio_RSAPrivateKey`, `SSL_CTX_set_tmp_dh`,
+...), libsodium (`crypto_box*`, `crypto_kx*`, `crypto_scalarmult*`,
+`crypto_sign*`), mbedTLS (`mbedtls_rsa_*`, `mbedtls_ecdsa_*`,
+`mbedtls_ecdh_*`, `mbedtls_ecp_*`, `mbedtls_dhm_*`), wolfSSL and libgcrypt
+(s-expressions naming `rsa`/`ecc`/`dsa`/curves); algorithm identifiers
+(`EVP_PKEY_RSA`, `NID_secp384r1`, `MBEDTLS_PK_RSA`, `GCRY_PK_ECC`) outside
+`#define`; algorithm strings passed to `EVP_PKEY_*`; TLS group lists without
+X25519MLKEM768. Not uses: declarations and definitions (bundled
+implementations such as libssh's ed25519 ref10 code are out of scope),
+a project's own wrappers (`ssh_dh_*`), log strings, `#ifdef` tests, and calls
+where the algorithm or group list is a variable (for example from nginx's
+`ssl_ecdh_curve` config, which is Milestone 5 territory). Rule 4: includes of
+algorithm-specific headers in files with no other use.
+
+The C truth is the scanner's findings reviewed by hand plus an independent
+grep; review found and fixed two false-positive patterns before the numbers
+above (`NGX_ECONNRESET` matched as "EC", libssh's own `ssh_dh_*`) and two
+misses (`"DHX"` and `MBEDTLS_PK_RSA_ALT`). The Java caveat applies.

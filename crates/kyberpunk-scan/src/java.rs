@@ -122,7 +122,7 @@ pub(crate) fn jca_alg(s: &str) -> Option<&'static str> {
         "XDH" => "X25519/X448",
         b if b.contains("RSA") => "RSA",
         b if b.contains("DSA") => "DSA",
-        "DH" | "DIFFIEHELLMAN" => "DH",
+        "DH" | "DHX" | "DIFFIEHELLMAN" => "DH",
         _ => return None,
     })
 }
