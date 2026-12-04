@@ -24,7 +24,7 @@ Keys: `Bytes()` and `ParsePublicKey` / `ParseSecretKey` / `ParseVerifyingKey` / 
 
 ## Build
 
-The package links the static library from a clone of the repository (no release binaries before v0.1):
+The package links the static library from a clone of the repository (prebuilt static libraries are planned):
 
 ```
 git clone https://github.com/bjornaer/kyberpunk && cd kyberpunk

@@ -5,7 +5,7 @@ PRE-AUDIT. Kyberpunk finds RSA and elliptic-curve cryptography in your code and 
 A native addon (napi-rs) over the kyberpunk library: `kem` (hybrid X25519 + ML-KEM-768 encryption, replaces `crypto.publicEncrypt` and ECDH) and `sig` (ML-DSA-65 + Ed25519 signatures, replaces RSA/ECDSA/Ed25519 `crypto.sign`). All primitives come from AWS-LC.
 
 ```js
-const { kem, sig } = require('./bindings/node');
+const { kem, sig } = require('kyberpunk') // or './bindings/node' in a clone;
 
 const { publicKey, secretKey } = kem.generateKeypair();
 const ct = kem.seal(publicKey, Buffer.from('card 4111'), { aad: Buffer.from('orders-v1') });
@@ -20,7 +20,7 @@ Keys are classes (`kem.PublicKey`, `kem.SecretKey`, `sig.VerifyingKey`, `sig.Sig
 
 ## Build
 
-Not on npm yet (the `kyberpunk` npm package is a name placeholder until v0.1). From a clone:
+Published as [`kyberpunk`](https://www.npmjs.com/package/kyberpunk) on npm with prebuilt binaries (`npm/` holds the published manifest; the release workflow adds `prebuilds/`). From a clone:
 
 ```
 cd bindings/node

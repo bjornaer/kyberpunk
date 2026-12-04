@@ -1,6 +1,6 @@
 {
   "name": "kyberpunk",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).",
   "license": "Apache-2.0",
   "repository": {
@@ -10,6 +10,8 @@
   "main": "index.js",
   "files": [
     "index.js",
+    "index.d.ts",
+    "prebuilds/",
     "README.md"
   ],
   "keywords": [
@@ -27,5 +29,9 @@
   "homepage": "https://bjornaer.github.io/kyberpunk/",
   "bugs": {
     "url": "https://github.com/bjornaer/kyberpunk/issues"
+  },
+  "types": "index.d.ts",
+  "engines": {
+    "node": ">=20"
   }
 }

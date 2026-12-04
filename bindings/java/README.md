@@ -30,7 +30,7 @@ Keys encode to Kyberpunk's versioned format (`getFormat()` is `KYBERPUNK-V1`), s
 
 ## Build
 
-From a clone (not on Maven Central before v0.1):
+From a clone (Maven Central is planned):
 
 ```
 bindings/java/build.sh             # builds the JNI library and build/kyberpunk-jca.jar, runs the test

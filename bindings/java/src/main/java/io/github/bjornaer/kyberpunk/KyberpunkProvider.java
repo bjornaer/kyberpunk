@@ -21,7 +21,7 @@ public final class KyberpunkProvider extends Provider {
     public static final String SIG = "MLDSA65-Ed25519";
 
     public KyberpunkProvider() {
-        super(NAME, "0.0.1", "Kyberpunk hybrid post-quantum provider (pre-audit)");
+        super(NAME, "0.1.0", "Kyberpunk hybrid post-quantum provider (pre-audit)");
         String pkg = getClass().getPackageName() + ".";
         put("KeyPairGenerator." + KEM, pkg + "KeyPairGenerators$Kem");
         put("KeyFactory." + KEM, pkg + "KeyFactories$Kem");

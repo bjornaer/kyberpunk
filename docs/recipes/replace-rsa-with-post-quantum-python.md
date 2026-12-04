@@ -36,7 +36,7 @@ assert kem.open(sk, ct, aad=b"orders-v1") == secret
 
 Both files run in CI: [`rsa_oaep_before.py`](https://github.com/bjornaer/kyberpunk/blob/main/examples/python/rsa_oaep_before.py), [`rsa_oaep_after.py`](https://github.com/bjornaer/kyberpunk/blob/main/examples/python/rsa_oaep_after.py).
 
-Install the library from source for now: `git clone https://github.com/bjornaer/kyberpunk && cd kyberpunk/python && pip install maturin && maturin develop` (the PyPI package is a placeholder until v0.1).
+Install the library: `pip install kyberpunk` (prebuilt wheels for Linux, macOS and Windows, Python 3.9 or later).
 
 ## Expected result
 

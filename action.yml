@@ -32,20 +32,54 @@ outputs:
 runs:
   using: composite
   steps:
-    # No release binaries before v0.1: build the scanner from this action's commit.
+    # At a release tag (or its commit SHA): download that release's binary and
+    # check it against SHA256SUMS. Anywhere else: build from this action's commit.
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/kyberpunk-bin
         # hashFiles() only reads the caller's workspace; the action's commit
         # already pins the whole build, including Cargo.lock.
         key: kyberpunk-${{ runner.os }}-${{ runner.arch }}-${{ github.action_ref || github.sha }}
-    - name: Build kyberpunk
+    - name: Install kyberpunk
       shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
+        ACTION_REF: ${{ github.action_ref }}
+        ACTION_REPO: ${{ github.action_repository }}
         BIN_ROOT: ${{ runner.temp }}/kyberpunk-bin
+        RUNNER: ${{ runner.os }}-${{ runner.arch }}
       run: |
-        if [ ! -x "$BIN_ROOT/bin/kyberpunk" ]; then
+        mkdir -p "$BIN_ROOT/bin"
+        exe=kyberpunk; [ "${RUNNER%%-*}" = Windows ] && exe=kyberpunk.exe
+        if [ ! -x "$BIN_ROOT/bin/$exe" ] && [ -n "$ACTION_REF" ] && [ -n "$ACTION_REPO" ]; then
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$ACTION_PATH/crates/kyberpunk-scan/Cargo.toml" | head -1)
+          tag="v$version"
+          tag_commit=$(git ls-remote "https://github.com/$ACTION_REPO" "refs/tags/$tag" "refs/tags/$tag^{}" | sort -k2 | tail -1 | cut -f1)
+          case "$RUNNER" in
+            Linux-X64) target=x86_64-unknown-linux-gnu ;;
+            Linux-ARM64) target=aarch64-unknown-linux-gnu ;;
+            macOS-ARM64) target=aarch64-apple-darwin ;;
+            macOS-X64) target=x86_64-apple-darwin ;;
+            Windows-X64) target=x86_64-pc-windows-msvc ;;
+            *) target= ;;
+          esac
+          if [ -n "$target" ] && { [ "$ACTION_REF" = "$tag" ] || [ "$ACTION_REF" = "$tag_commit" ]; }; then
+            archive="kyberpunk-$tag-$target.tar.gz"; [ "${RUNNER%%-*}" = Windows ] && archive="kyberpunk-$tag-$target.zip"
+            base="https://github.com/$ACTION_REPO/releases/download/$tag"
+            dl=$(mktemp -d)
+            if curl -sSfL -o "$dl/$archive" "$base/$archive" && curl -sSfL -o "$dl/SHA256SUMS" "$base/SHA256SUMS"; then
+              (cd "$dl" && grep " $archive\$" SHA256SUMS | { command -v sha256sum >/dev/null && sha256sum -c - || shasum -a 256 -c -; })
+              case "$archive" in
+                *.zip) unzip -q -o "$dl/$archive" "$exe" -d "$BIN_ROOT/bin" ;;
+                *) tar -xzf "$dl/$archive" -C "$BIN_ROOT/bin" "./$exe" ;;
+              esac
+              echo "Using the $tag release binary for $target (checksum verified)."
+            else
+              echo "::warning::Could not download the $tag release binary; building from source."
+            fi
+          fi
+        fi
+        if [ ! -x "$BIN_ROOT/bin/$exe" ]; then
           cargo install --locked --path "$ACTION_PATH/crates/kyberpunk-scan" --root "$BIN_ROOT"
         fi
         echo "$BIN_ROOT/bin" >> "$GITHUB_PATH"

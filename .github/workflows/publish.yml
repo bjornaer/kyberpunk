@@ -12,12 +12,19 @@
 #   GitHub:    create environments `crates-io`, `pypi` and `npm`, each with a required
 #              reviewer, so nothing publishes without a human approving it.
 #
-# Run with dry_run=true first; it builds and checks everything but uploads nothing.
+# Run after release.yml has created the GitHub release for `tag`: PyPI and npm
+# upload the files from that release (wheels, sdist, prebuilt Node.js addons),
+# so what is on the registries is what was attested there. crates.io builds
+# from the tagged source. Run with dry_run=true first; it checks everything but
+# uploads nothing.
 name: publish
 
 on:
   workflow_dispatch:
     inputs:
+      tag:
+        description: Release tag to publish, for example v0.1.0
+        required: true
       target:
         description: Registry to publish to
         type: choice
@@ -42,7 +49,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag }}
           persist-credentials: false
+      - run: rustup update stable --no-self-update && rustup default stable
       - run: cargo test -p kyberpunk --locked
       - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
         if: ${{ !inputs.dry_run }}
@@ -52,26 +61,29 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: cargo publish -p kyberpunk --locked ${{ inputs.dry_run && '--dry-run' || '' }}
 
-  pypi-build:
+  pypi-files:
     if: inputs.target == 'pypi' || inputs.target == 'all'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - name: Wheels and sdist from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dist --pattern '*.whl' --pattern "kyberpunk-${TAG#v}.tar.gz"
+          ls -l dist
+          test "$(ls dist/*.whl | wc -l)" -ge 5
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: python -m pip install build==1.6.1 twine==7.0.0
-      - run: python -m build python --outdir dist
-      - run: python -m twine check --strict dist/*
+      - run: python -m pip install twine==7.0.0 && python -m twine check --strict dist/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
 
   pypi-publish:
-    needs: pypi-build
+    needs: pypi-files
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-24.04
     environment: pypi
@@ -90,18 +102,32 @@ jobs:
     environment: ${{ inputs.dry_run && 'dry-run' || 'npm' }}
     permissions:
       contents: read
-      id-token: write # npm trusted publishing (OIDC)
+      id-token: write # npm trusted publishing (OIDC) and provenance
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
       - run: npm --version # trusted publishing needs npm >= 11.5.1
+      - name: Assemble the package (prebuilt addons from the release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          cp bindings/node/index.js bindings/node/index.d.ts npm/
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir addons --pattern 'kyberpunk-node-*.node'
+          for f in addons/*.node; do
+            platform=$(basename "$f" .node); platform=${platform#kyberpunk-node-$TAG-}
+            mkdir -p "npm/prebuilds/$platform"
+            cp "$f" "npm/prebuilds/$platform/kyberpunk.node"
+          done
+          test "$(ls npm/prebuilds | wc -l)" -eq 5
+          test "$(node -p 'require("./npm/package.json").version')" = "${TAG#v}"
+          node -e 'const k = require("./npm"); const { publicKey, secretKey } = k.kem.generateKeypair(); const m = Buffer.from("hi"); if (!k.kem.open(secretKey, k.kem.seal(publicKey, m)).equals(m)) process.exit(1); console.log("addon ok")'
       - name: npm publish
         working-directory: npm
-        # Add --provenance once the repo is public; npm rejects provenance
-        # from private repos.
-        run: npm publish --access public ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: npm publish --access public --provenance ${{ inputs.dry_run && '--dry-run' || '' }}

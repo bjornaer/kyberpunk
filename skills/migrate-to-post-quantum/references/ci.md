@@ -35,9 +35,10 @@ Inputs: `path` (default `.`), `baseline` (default none), `fail-on`
 `sarif`. Results appear in the repository's Security tab under code scanning,
 and as text in the job summary.
 
-Until v0.1 there are no release binaries, so the action builds the scanner
-with `cargo` on first use (cached afterwards). The runner needs Rust, which
-GitHub-hosted runners have.
+Pinned to a release tag (`@v0.1.0`) or that tag's commit SHA, the action
+downloads the release binary and checks it against the release's SHA256SUMS.
+Pinned anywhere else (a branch, another commit), it builds the scanner with
+`cargo` on first use (cached afterwards); GitHub-hosted runners have Rust.
 
 ## GitLab CI
 
