@@ -22,7 +22,8 @@ cryptography itself, and neither should you.
    (1 most urgent), `kind`, `algorithm`, `location`, `line`, `detail`.
    Work in priority order: P1, then P2, then P3. Each vulnerable finding has
    a `deadline` and a `fix`; ask which policy applies (`--policy
-   nist-ir-8547`, `nist-ir-8547-federal`, `bsi-tr-02102-1` or a YAML file).
+   nist-ir-8547`, `nist-ir-8547-federal`, `bsi-tr-02102-1`, `cnsa-2.0` or a YAML file;
+   `cnsa-2.0` gives deadlines only, since CNSA 2.0 needs ML-KEM-1024/ML-DSA-87).
    If the repo has a `kyberpunk.yaml`, each finding also has a `risk.score`;
    fix higher scores first within a priority. Schema:
    [references/json-output.md](references/json-output.md).

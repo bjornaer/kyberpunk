@@ -10,7 +10,7 @@ NIST IR 8547 (final, 27 October 2026) deprecates every quantum-vulnerable public
 4. **Certificates (P3)** move at renewal once your CA issues post-quantum or composite certificates.
 5. **Stop regressions.** Run the scan in CI with a baseline so no new RSA or ECC lands ([CI](../ci.md)).
 
-Every finding already carries its NIST IR 8547 deadline (`deadline` in `--json` output). Federal high-value systems: `--policy nist-ir-8547-federal` (key establishment by 2030-12-31, signatures by 2031-12-31). Germany: `--policy bsi-tr-02102-1`. Your own dates: a YAML [policy](../policies.md).
+Every finding already carries its NIST IR 8547 deadline (`deadline` in `--json` output). Federal high-value systems: `--policy nist-ir-8547-federal` (key establishment by 2030-12-31, signatures by 2031-12-31). Germany: `--policy bsi-tr-02102-1`. US national security systems: `--policy cnsa-2.0` (deadlines only; CNSA 2.0 also requires ML-KEM-1024 and ML-DSA-87, see [policies](../policies.md)). Your own dates: a YAML [policy](../policies.md).
 
 ## Next steps
 
