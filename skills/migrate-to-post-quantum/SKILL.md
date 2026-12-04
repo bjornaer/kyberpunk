@@ -2,7 +2,7 @@
 name: migrate-to-post-quantum
 description: Find and replace RSA and elliptic-curve cryptography with hybrid post-quantum crypto using Kyberpunk. Use when the user asks to remove or replace RSA, ECC, ECDH, ECDSA, EdDSA or Ed25519, to make code quantum-safe, post-quantum or PQC-ready, to prepare for the NIST IR 8547 deadlines (2030/2035), to inventory cryptography (CBOM), or to block new RSA/ECC in CI. Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
 license: Apache-2.0
-compatibility: Needs the kyberpunk CLI (cargo install --locked --git https://github.com/bjornaer/kyberpunk kyberpunk-scan). The library is Rust, Python, Go and C; Node and Java bindings are planned.
+compatibility: Needs the kyberpunk CLI (cargo install --locked --git https://github.com/bjornaer/kyberpunk kyberpunk-scan). The library is Rust, Python, Go, Node.js and C; a Java provider is planned.
 metadata:
   project: https://github.com/bjornaer/kyberpunk
   status: pre-audit
@@ -49,7 +49,7 @@ cryptography itself, and neither should you.
   must be re-encrypted or when old keys must stay for reading or verifying.
 - Signature rollout: ship verifiers that accept the new signatures before
   switching signers.
-- If the language has no Kyberpunk binding yet (Java, Node), do not
+- If the language has no Kyberpunk binding yet (Java), do not
   invent one: fix TLS settings, list the remaining findings, and suggest a
   baseline so they don't grow.
 - Findings marked `(heuristic)` in `detail` are guesses from variable names;

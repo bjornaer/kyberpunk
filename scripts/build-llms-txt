@@ -68,7 +68,7 @@ def llms_txt():
     out = ["# Kyberpunk", "", f"> {DESCRIPTION}", "",
            "Pre-audit. Primitives come from AWS-LC via aws-lc-rs; Kyberpunk only composes them. "
            "The scanner covers Python, Go, Java, JavaScript/TypeScript, C/C++ and Rust, key and "
-           "certificate files, and TLS endpoints; the library is Rust, Python, Go and C.", ""]
+           "certificate files, and TLS endpoints; the library is Rust, Python, Go, Node.js and C.", ""]
     for title, links in SECTIONS:
         out += [f"## {title}", ""]
         out += [f"- [{Path(p).stem}]({RAW}{p}): {desc}" for p, desc in links]

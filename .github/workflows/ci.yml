@@ -19,6 +19,12 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Node binding (bindings/node)
+        working-directory: bindings/node
+        run: npm test
       - name: C ABI test (crates/kyberpunk-ffi)
         run: crates/kyberpunk-ffi/test-c.sh
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0

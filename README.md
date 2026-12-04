@@ -41,7 +41,7 @@ Output formats: text, JSON (`--json`), SARIF 2.1.0 (`--format sarif`) and a Cycl
 
 **Judge.** Each finding has a rule ID and a priority: P1 for anything exposed to "harvest now, decrypt later" (key exchange, encryption, private keys, endpoints without hybrid TLS), P2 for signatures and other code, P3 for certificates and public keys. `kyberpunk explain KP001` prints why a rule matters and how to fix it. Planned: policy profiles that map each finding to the NIST IR 8547, CNSA 2.0 or BSI deadlines, and risk scoring by data lifetime and exposure.
 
-**Replace.** A small library, in Rust, Python and Go (plus a C ABI), whose default is hybrid: X25519 + ML-KEM-768 for encryption, ML-DSA-65 + Ed25519 for signatures. Keys are typed, nonces and randomness are never caller-supplied, and every key, ciphertext and signature carries a format version and algorithm ID ([formats](docs/FORMAT.md)). Planned: Node and Java (JCA) bindings, and codemods that rewrite common patterns.
+**Replace.** A small library, in Rust, Python, Go and Node.js (plus a C ABI), whose default is hybrid: X25519 + ML-KEM-768 for encryption, ML-DSA-65 + Ed25519 for signatures. Keys are typed, nonces and randomness are never caller-supplied, and every key, ciphertext and signature carries a format version and algorithm ID ([formats](docs/FORMAT.md)). Planned: a Java (JCA) provider, and codemods that rewrite common patterns.
 
 ## Before and after
 
@@ -103,7 +103,7 @@ Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`
 | --- | --- | --- |
 | Scanner | Python, Go, Java, JS/TS, C/C++, Rust; PEM/DER/OpenSSH keys and certificates; TLS endpoints; text, JSON, SARIF, CBOM | More languages (C#, Kotlin, Swift, PHP, Ruby); infrastructure config (nginx, OpenSSH, Kubernetes) |
 | Judge | Fixed P1/P2/P3 priority, rule IDs, `explain` | Policy profiles (NIST IR 8547, CNSA 2.0, BSI, custom), risk scoring, codemods, size-impact warnings |
-| Library | Rust, Python, Go and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC | Node and Java (JCA) bindings; standard-compatible formats (X-Wing, LAMPS composite) |
+| Library | Rust, Python, Go, Node.js and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC | Java (JCA) provider; standard-compatible formats (X-Wing, LAMPS composite) |
 | CI | GitHub Action and GitLab template with SARIF and baseline | Release binaries, Marketplace listing |
 | Assurance | NIST known-answer tests, OpenSSL interop, fuzzing in CI | External audit, OSS-Fuzz, timing-leak checks, FIPS mode |
 
