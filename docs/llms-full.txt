@@ -49,7 +49,7 @@ Until v0.1 there are no release binaries; `cargo install` builds from source and
 
 Output formats: text, JSON (`--json`), SARIF 2.1.0 (`--format sarif`) and a CycloneDX 1.6 cryptography bill of materials (`--cbom FILE`). The scanner runs offline; only `--tls` opens network connections, and only to the hosts you name. Recall and precision per language are measured on a corpus of 40 real repositories, see [`corpus/RESULTS.md`](corpus/RESULTS.md).
 
-**Judge.** Each finding has a rule ID and a priority: P1 for anything exposed to "harvest now, decrypt later" (key exchange, encryption, private keys, endpoints without hybrid TLS), P2 for signatures and other code, P3 for certificates and public keys. `kyberpunk explain KP001` prints why a rule matters and how to fix it. Each finding also gets a deadline from a policy profile (`--policy`): NIST IR 8547 (default), the federal high-value dates from OMB M-26-15, BSI TR-02102-1, or your own YAML ([policies](docs/policies.md)). A risk score (0-100) ranks findings by how long the data must stay secret and how exposed the system is, from a `kyberpunk.yaml` you write ([risk](docs/risk.md)). Each finding also says how much it grows after migration and which limits that can hit ([size impact](docs/size-impact.md)). Planned: a CNSA 2.0 profile.
+**Judge.** Each finding has a rule ID and a priority: P1 for anything exposed to "harvest now, decrypt later" (key exchange, encryption, private keys, endpoints without hybrid TLS), P2 for signatures and other code, P3 for certificates and public keys. `kyberpunk explain KP001` prints why a rule matters and how to fix it. Each finding also gets a deadline from a policy profile (`--policy`): NIST IR 8547 (default), the federal high-value dates from OMB M-26-15, BSI TR-02102-1, or your own YAML ([policies](docs/policies.md)). A risk score (0-100) ranks findings by how long the data must stay secret and how exposed the system is, from a `kyberpunk.yaml` you write ([risk](docs/risk.md)). Each finding also says how much it grows after migration and which limits that can hit ([size impact](docs/size-impact.md)). `kyberpunk report scans/*.json` combines the scans of many repositories into one status report for a security lead or an auditor, with progress since the previous report ([report](docs/report.md)). Planned: a CNSA 2.0 profile.
 
 **Replace.** A small library, in Rust, Python, Go, Node.js and Java (a JCA provider), plus a C ABI, whose default is hybrid: X25519 + ML-KEM-768 for encryption, ML-DSA-65 + Ed25519 for signatures. Keys are typed, nonces and randomness are never caller-supplied, and every key, ciphertext and signature carries a format version and algorithm ID ([formats](docs/FORMAT.md)). Planned: codemods that rewrite common patterns.
 
@@ -112,7 +112,7 @@ Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`
 | Area | Works now | Planned |
 | --- | --- | --- |
 | Scanner | Python, Go, Java, JS/TS, C/C++, Rust; PEM/DER/OpenSSH keys and certificates; TLS endpoints; text, JSON, SARIF, CBOM | More languages (C#, Kotlin, Swift, PHP, Ruby); infrastructure config (nginx, OpenSSH, Kubernetes) |
-| Judge | P1/P2/P3 priority, rule IDs, `explain`, policy deadlines (NIST IR 8547, OMB M-26-15, BSI, custom YAML), risk scores by data lifetime and exposure, size-impact warnings | CNSA 2.0 profile, codemods, org status report |
+| Judge | P1/P2/P3 priority, rule IDs, `explain`, policy deadlines (NIST IR 8547, OMB M-26-15, BSI, custom YAML), risk scores by data lifetime and exposure, size-impact warnings, organisation status report | CNSA 2.0 profile, codemods |
 | Library | Rust, Python, Go, Node.js, Java (JCA) and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC | Standard-compatible formats (X-Wing, LAMPS composite); packages on registries at v0.1 |
 | CI | GitHub Action and GitLab template with SARIF and baseline | Release binaries, Marketplace listing |
 | Assurance | NIST known-answer tests, OpenSSL interop, fuzzing in CI | External audit, OSS-Fuzz, timing-leak checks, FIPS mode |
@@ -719,6 +719,7 @@ Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/reference
 kyberpunk scan [--format text|json|sarif] [--json] [--cbom FILE] [--tls HOST[:PORT]]...
                [--baseline FILE] [--policy NAME|FILE] [--config FILE] [PATH]...
 kyberpunk explain [--json] RULE-OR-FINDING-ID
+kyberpunk report [--format markdown|json] [--previous REPORT.json] [--title TEXT] SCAN.json...
 kyberpunk --help | --version
 ```
 
@@ -728,6 +729,8 @@ the hosts you name.
 `--policy` picks the deadlines attached to each finding: `nist-ir-8547` (default), `nist-ir-8547-federal`, `bsi-tr-02102-1`, or a YAML file. See [policies](../policies.md).
 
 `--config` reads data lifetime and exposure per path for [risk scores](../risk.md); without it, `./kyberpunk.yaml` is used if present.
+
+`report` combines `scan --json` files into one [status report](../report.md); it exits 0 unless a file is unusable (2).
 
 ## Exit codes
 
@@ -881,6 +884,59 @@ Sources: Kyberpunk's formats ([FORMAT.md](FORMAT.md)); ML-KEM-768 and ML-DSA-65 
 
 ---
 
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/report.md
+
+# Organisation status report
+
+`kyberpunk report` turns the `scan --json` output of many repositories into one status report: what is left, by repository, deadline and algorithm, the most urgent findings with their fixes, what will grow, and progress since the last report. It is meant for a security lead to send to management or an auditor.
+
+## 1. Scan each repository
+
+Name each file after its repository; the file name (without `.json`) is the repository name in the report.
+
+```
+kyberpunk scan --json . > scans/payments.json      # in each repository, or in its CI
+```
+
+Run the scan in the repository root so that its `kyberpunk.yaml` ([risk scores](risk.md)) and policy apply. In CI, upload the JSON as an artifact and collect the files in one place.
+
+## 2. Build the report
+
+```
+kyberpunk report --title "Acme: post-quantum migration status" scans/*.json > status.md
+kyberpunk report --format json scans/*.json > status-2026-12.json   # keep for next time
+```
+
+## 3. Show progress next time
+
+```
+kyberpunk report --previous status-2026-12.json scans/*.json > status.md
+```
+
+With `--previous`, each repository gets "Fixed" and "New" columns: findings that disappeared and findings that appeared since the earlier report, matched by finding ID (rule, file, line).
+
+## What the report contains
+
+- Totals, and per repository: vulnerable findings, P1/P2/P3, earliest deadline, highest risk score.
+- Findings by deadline (from each scan's policy) and by algorithm.
+- What grows after migration ([size impact](size-impact.md)).
+- The 20 most urgent findings (priority, then risk, then deadline) with location and fix.
+
+JSON output (`kyberpunk.report/1`) has the same content plus every finding ID per repository, which is what `--previous` compares against.
+
+Example (from the demo service and a second test repository):
+
+```markdown
+**25 quantum-vulnerable findings** across 2 repositories.
+
+| Repository | Vulnerable | P1 | P2 | P3 | Earliest deadline | Highest risk |
+| --- | --- | --- | --- | --- | --- | --- |
+| orders-service | 7 | 3 | 3 | 1 | 2030-12-31 | 95 |
+| legacy-gateway | 18 | 3 | 15 | 0 | 2030-12-31 | 60 |
+```
+
+---
+
 Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/reference/json-output.md
 
 # JSON output (`kyberpunk.scan/1`)
@@ -939,6 +995,10 @@ Findings are sorted by priority (1, 2, 3, then 0).
 
 Other formats: `--format sarif` (SARIF 2.1.0, for code scanning) and
 `--cbom FILE` (CycloneDX 1.6 CBOM, written alongside any format).
+
+## `kyberpunk report --format json` (`kyberpunk.report/1`)
+
+`generated`, `tool`, `policies`, `previous_generated`, `total_vulnerable`, `repos` (per repository: `name`, `vulnerable`, `p1`, `p2`, `p3`, `earliest_deadline`, `max_risk`, `finding_ids`, and with `--previous` also `fixed_since_previous`, `new_since_previous`, `previous_vulnerable`), `by_deadline`, `by_algorithm`, `size_impact`, `most_urgent` (up to 20). See [report](../report.md).
 
 ## `kyberpunk explain --json RULE` (`kyberpunk.explain/1`)
 
@@ -1221,6 +1281,10 @@ Copy one of these into your coding agent. They assume `kyberpunk` is installed (
 **Inventory for an audit**
 
 > Generate a CycloneDX CBOM with `kyberpunk scan --cbom cbom.json .` and summarise it: counts by algorithm and priority, and the five most urgent items with file and line.
+
+**Status report across repositories**
+
+> For each repository in this list, run `kyberpunk scan --json .` from its root and save the output as `scans/<repository>.json`. Then run `kyberpunk report --title "Post-quantum migration status" scans/*.json` and summarise the result for management in five sentences.
 
 ---
 

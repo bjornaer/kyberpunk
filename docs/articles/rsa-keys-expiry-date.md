@@ -106,7 +106,9 @@ The scanner reads Python, Go, Java, JavaScript/TypeScript, C/C++ and Rust code, 
 
 Each finding also says how much the replacement grows, a 3.4 KB signature instead of 256 bytes, say, and which limits that can hit: header sizes, database columns, a ClientHello that no longer fits one packet.
 
-Next up: code rewrites for the common patterns and an organisation-wide status report. After that, an external audit before v1.0, then infrastructure (web servers, Kubernetes, cloud KMS and HSMs, private CAs). See the [roadmap](https://github.com/bjornaer/kyberpunk/blob/main/docs/SPEC.md#milestones-2-to-5).
+For the person who has to answer the auditor, `kyberpunk report` combines the scans of every repository into one status report: what is left, by deadline and algorithm, the most urgent items, and what was fixed since last time.
+
+Next up: code rewrites for the common patterns. After that, an external audit before v1.0, then infrastructure (web servers, Kubernetes, cloud KMS and HSMs, private CAs). See the [roadmap](https://github.com/bjornaer/kyberpunk/blob/main/docs/SPEC.md#milestones-2-to-5).
 
 It also works with AI coding agents. Kyberpunk ships an [Agent Skill](https://github.com/bjornaer/kyberpunk/blob/main/skills/migrate-to-post-quantum/SKILL.md) and an [MCP server](https://github.com/bjornaer/kyberpunk/blob/main/mcp/README.md), so you can ask your agent to "find and replace RSA in this repo" and it will run the scanner and walk through the fixes using the migration recipes.
 

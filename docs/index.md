@@ -17,3 +17,4 @@ Pre-audit. Source: [github.com/bjornaer/kyberpunk](https://github.com/bjornaer/k
 - [Policy profiles](policies.html): deadlines per finding (NIST IR 8547, BSI, custom)
 - [Risk scores](risk.html): data lifetime and exposure in kyberpunk.yaml
 - [Size impact](size-impact.html): how much things grow after migration
+- [Status report](report.html): one report across repositories, with progress

@@ -55,6 +55,10 @@ Findings are sorted by priority (1, 2, 3, then 0).
 Other formats: `--format sarif` (SARIF 2.1.0, for code scanning) and
 `--cbom FILE` (CycloneDX 1.6 CBOM, written alongside any format).
 
+## `kyberpunk report --format json` (`kyberpunk.report/1`)
+
+`generated`, `tool`, `policies`, `previous_generated`, `total_vulnerable`, `repos` (per repository: `name`, `vulnerable`, `p1`, `p2`, `p3`, `earliest_deadline`, `max_risk`, `finding_ids`, and with `--previous` also `fixed_since_previous`, `new_since_previous`, `previous_vulnerable`), `by_deadline`, `by_algorithm`, `size_impact`, `most_urgent` (up to 20). See [report](../report.md).
+
 ## `kyberpunk explain --json RULE` (`kyberpunk.explain/1`)
 
 ```json

@@ -4,6 +4,7 @@
 kyberpunk scan [--format text|json|sarif] [--json] [--cbom FILE] [--tls HOST[:PORT]]...
                [--baseline FILE] [--policy NAME|FILE] [--config FILE] [PATH]...
 kyberpunk explain [--json] RULE-OR-FINDING-ID
+kyberpunk report [--format markdown|json] [--previous REPORT.json] [--title TEXT] SCAN.json...
 kyberpunk --help | --version
 ```
 
@@ -13,6 +14,8 @@ the hosts you name.
 `--policy` picks the deadlines attached to each finding: `nist-ir-8547` (default), `nist-ir-8547-federal`, `bsi-tr-02102-1`, or a YAML file. See [policies](../policies.md).
 
 `--config` reads data lifetime and exposure per path for [risk scores](../risk.md); without it, `./kyberpunk.yaml` is used if present.
+
+`report` combines `scan --json` files into one [status report](../report.md); it exits 0 unless a file is unusable (2).
 
 ## Exit codes
 

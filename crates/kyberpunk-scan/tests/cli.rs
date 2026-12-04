@@ -270,3 +270,65 @@ fn risk_config() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn org_report() {
+    let dir = std::env::temp_dir().join(format!("kp-report-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let scan = |name: &str, path: &str| {
+        let f = dir.join(format!("{name}.json"));
+        std::fs::write(&f, run(&["scan", "--json", path]).stdout).unwrap();
+        f.to_str().unwrap().to_owned()
+    };
+    let a = scan("app-one", SRC);
+    let b = scan("app-two", PY_AFTER);
+
+    let md = String::from_utf8(run(&["report", "--title", "Acme", &a, &b]).stdout).unwrap();
+    for part in [
+        "# Acme",
+        "## Repositories",
+        "| app-one |",
+        "| app-two | 0 |",
+        "## By deadline",
+        "## Most urgent",
+        "kyberpunk explain",
+    ] {
+        assert!(md.contains(part), "missing {part}:\n{md}");
+    }
+
+    let o = run(&["report", "--format", "json", &a, &b]);
+    assert_eq!(o.status.code(), Some(0));
+    let r = stdout_json(&o);
+    assert_eq!(r["schema"], "kyberpunk.report/1");
+    let total = r["total_vulnerable"].as_u64().unwrap();
+    assert!(total > 0);
+    let prev = dir.join("prev.json");
+    std::fs::write(&prev, &o.stdout).unwrap();
+
+    // app-one fixed everything: scan a clean file under the same name.
+    let a2 = scan("app-one", PY_AFTER);
+    let r2 = stdout_json(&run(&[
+        "report",
+        "--format",
+        "json",
+        "--previous",
+        prev.to_str().unwrap(),
+        &a2,
+        &b,
+    ]));
+    assert_eq!(
+        r2["repos"][0]["fixed_since_previous"].as_u64().unwrap(),
+        total
+    );
+    assert_eq!(r2["repos"][0]["new_since_previous"], 0);
+
+    assert_eq!(run(&["report"]).status.code(), Some(2));
+    let bad = run(&["report", "--previous", &a, &b]); // a scan is not a report
+    assert_eq!(bad.status.code(), Some(2));
+    assert!(
+        String::from_utf8(bad.stderr)
+            .unwrap()
+            .contains("kyberpunk.report/1")
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

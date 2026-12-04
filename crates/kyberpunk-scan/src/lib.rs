@@ -6,6 +6,7 @@ pub mod cbom;
 pub mod files;
 pub mod java;
 pub mod js;
+pub mod org;
 pub mod policy;
 pub mod report;
 pub mod risk;
