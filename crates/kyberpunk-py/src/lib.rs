@@ -37,7 +37,9 @@ impl KemPublicKey {
 
     #[staticmethod]
     fn from_bytes(data: &[u8]) -> PyResult<Self> {
-        kyberpunk::kem::PublicKey::from_bytes(data).map(Self).map_err(err)
+        kyberpunk::kem::PublicKey::from_bytes(data)
+            .map(Self)
+            .map_err(err)
     }
 }
 
@@ -51,7 +53,9 @@ impl KemSecretKey {
 
     #[staticmethod]
     fn from_bytes(data: &[u8]) -> PyResult<Self> {
-        kyberpunk::kem::SecretKey::from_bytes(data).map(Self).map_err(err)
+        kyberpunk::kem::SecretKey::from_bytes(data)
+            .map(Self)
+            .map_err(err)
     }
 
     fn public_key(&self) -> PyResult<KemPublicKey> {
@@ -69,7 +73,9 @@ impl SigVerifyingKey {
 
     #[staticmethod]
     fn from_bytes(data: &[u8]) -> PyResult<Self> {
-        kyberpunk::sig::VerifyingKey::from_bytes(data).map(Self).map_err(err)
+        kyberpunk::sig::VerifyingKey::from_bytes(data)
+            .map(Self)
+            .map_err(err)
     }
 }
 
@@ -82,7 +88,9 @@ impl SigSigningKey {
 
     #[staticmethod]
     fn from_bytes(data: &[u8]) -> PyResult<Self> {
-        kyberpunk::sig::SigningKey::from_bytes(data).map(Self).map_err(err)
+        kyberpunk::sig::SigningKey::from_bytes(data)
+            .map(Self)
+            .map_err(err)
     }
 
     fn verifying_key(&self) -> SigVerifyingKey {
