@@ -1,0 +1,28 @@
+name: Missed finding
+description: RSA, ECC, ECDH, EdDSA, DSA or DH that the scanner did not report.
+labels: [scanner, missed-finding]
+body:
+  - type: dropdown
+    id: language
+    attributes:
+      label: Where
+      options: [Python, Go, Java, JavaScript/TypeScript, C/C++, Rust, Key or certificate file, TLS endpoint, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Code or file
+      description: The line that should be reported, with imports, or a minimal snippet. Never paste real private keys.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: library
+    attributes:
+      label: Crypto library and version
+      placeholder: "cryptography 46, golang.org/x/crypto, BouncyCastle 1.80, ..."
+  - type: input
+    id: version
+    attributes:
+      label: Kyberpunk version or commit

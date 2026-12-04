@@ -1,0 +1,29 @@
+name: New language
+description: Ask for (or offer) scanner support for another language or crypto library.
+labels: [scanner, new-language]
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: "C#, Kotlin, Swift, PHP, Ruby, ..."
+    validations:
+      required: true
+  - type: textarea
+    id: apis
+    attributes:
+      label: Crypto APIs to detect
+      description: Libraries and calls that create or use RSA, ECC, ECDH, EdDSA, DSA or DH keys, with short examples.
+    validations:
+      required: true
+  - type: textarea
+    id: repos
+    attributes:
+      label: Public repositories for the test corpus
+      description: Repos that use these APIs (for recall) and one that doesn't (negative control).
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contribution
+      options:
+        - label: I can help write the detection rules.

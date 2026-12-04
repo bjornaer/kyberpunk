@@ -35,6 +35,12 @@ jobs:
           .venv/bin/pip install maturin==1.16.0
           (cd python && VIRTUAL_ENV=../.venv ../.venv/bin/maturin develop --locked)
           .venv/bin/python -m unittest discover -s python/tests -v
+      - name: MCP server
+        run: |
+          cargo build -p kyberpunk-scan --locked
+          KYBERPUNK_BIN=$PWD/target/debug/kyberpunk python3 -m unittest mcp/test_kyberpunk_mcp.py -v
+      - name: Generated docs are current (llms.txt, skill references, canonical description)
+        run: python3 scripts/build-llms-txt --check
       - name: Migration guide recipes (Python)
         run: |
           .venv/bin/pip install cryptography==51.0.0
