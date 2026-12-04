@@ -30,7 +30,8 @@ SCAN OPTIONS
     --cbom FILE                Also write a CycloneDX 1.6 CBOM to FILE
     --tls HOST[:PORT]          Probe a TLS endpoint (repeatable; port 443 default)
     --policy NAME|FILE         Deadlines per finding: nist-ir-8547 (default),
-                               nist-ir-8547-federal, bsi-tr-02102-1, or a YAML file
+                               nist-ir-8547-federal, bsi-tr-02102-1, cnsa-2.0,
+                               or a YAML file
     --config FILE              Project config: data lifetime and exposure per path, for
                                risk scores (default: ./kyberpunk.yaml if present)
     --baseline FILE            JSON output of an earlier scan; its findings are still
