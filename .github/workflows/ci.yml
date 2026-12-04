@@ -85,14 +85,15 @@ jobs:
         run: git diff --exit-code corpus/RESULTS.md
 
   interop:
-    # Ubuntu 24.04 ships OpenSSL 3.0 (no ML-KEM); Homebrew has >= 3.5.
-    runs-on: macos-15
+    # Debian 13 ships OpenSSL 3.5 (ML-KEM, ML-DSA). Runs on Linux in the
+    # official Rust image; macOS runners were too often unavailable.
+    runs-on: ubuntu-24.04
+    container: rust:1-trixie@sha256:6dcfb310c01d394058c01a3ab1ce8aea6a6c2b837ec4a8d0ce388251d7abcfc5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup update stable --no-self-update && rustup default stable
-      - run: brew install openssl@3 && echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+      - run: apt-get update -qq && apt-get install -y -qq openssl cmake clang
       - run: openssl version
       - run: cargo test -p kyberpunk --locked --test openssl_interop
         env:
