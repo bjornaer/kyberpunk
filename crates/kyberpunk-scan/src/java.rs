@@ -99,7 +99,7 @@ const BC_PREFIXES: &[(&str, &str)] = &[
 ];
 
 /// Algorithm named by a JCA transformation / algorithm string, if vulnerable.
-fn jca_alg(s: &str) -> Option<&'static str> {
+pub(crate) fn jca_alg(s: &str) -> Option<&'static str> {
     let u = s.to_ascii_uppercase();
     let base = u.split('/').next().unwrap_or(&u);
     if [

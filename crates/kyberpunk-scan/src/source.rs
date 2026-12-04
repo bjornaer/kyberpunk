@@ -70,6 +70,9 @@ pub fn scan(path: &Path, src: &[u8]) -> Vec<Finding> {
         Some("py") => (tree_sitter_python::LANGUAGE, true),
         Some("go") => (tree_sitter_go::LANGUAGE, false),
         Some("java") => return crate::java::scan(path, src),
+        Some("js" | "mjs" | "cjs" | "jsx" | "ts" | "mts" | "cts" | "tsx") => {
+            return crate::js::scan(path, src);
+        }
         _ => return Vec::new(),
     };
     let mut parser = Parser::new();
@@ -101,9 +104,14 @@ pub fn scan(path: &Path, src: &[u8]) -> Vec<Finding> {
         s.out
             .push(finding(path, b.line, b.alg, format!("import {}", b.name)));
     }
-    // One finding per line: `padding.OAEP(mgf=padding.MGF1(...))` is one use.
-    s.out.sort_by_key(|f| f.line);
-    s.out.dedup_by(|next, prev| {
+    merge_lines(&mut s.out);
+    s.out
+}
+
+/// One finding per line: `padding.OAEP(mgf=padding.MGF1(...))` is one use.
+pub(crate) fn merge_lines(out: &mut Vec<Finding>) {
+    out.sort_by_key(|f| f.line);
+    out.dedup_by(|next, prev| {
         if next.line != prev.line {
             return false;
         }
@@ -118,7 +126,6 @@ pub fn scan(path: &Path, src: &[u8]) -> Vec<Finding> {
         prev.detail = format!("{}, {}", prev.detail, next.detail);
         true
     });
-    s.out
 }
 
 fn finding(path: &Path, line: usize, alg: &str, detail: String) -> Finding {
