@@ -33,7 +33,9 @@ P3 certificate RSA-2048                 examples/demo/certs/server.crt (subject=
 7 quantum-vulnerable of 7 crypto assets found (P1 3, P2 3, P3 1)
 ```
 
-<!-- Demo GIF placeholder: docs/assets/scan-demo.gif (to be recorded). -->
+![kyberpunk scan and explain on the demo service](docs/assets/scan-demo.gif)
+
+(Rendered from real CLI output by `scripts/demo-gif.py`.)
 
 Until v0.1 there are no release binaries; `cargo install` builds from source and needs Rust 1.88 or later.
 
@@ -103,7 +105,7 @@ Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`
 - [Agent Skill](skills/migrate-to-post-quantum/SKILL.md): tells an agent when and how to run the scanner and apply the matching recipe.
 - [MCP server](mcp/README.md): exposes `scan_repo`, `explain_finding`, `suggest_fix` and `generate_cbom` to MCP clients.
 - [Prompt recipes](docs/prompt-recipes.md): copy-paste prompts, for example "Use kyberpunk to scan this repo for RSA and ECC and propose fixes."
-- [llms.txt](docs/llms.txt) and [llms-full.txt](docs/llms-full.txt) for LLM-readable docs.
+- [llms.txt](docs/llms.txt) and [llms-full.txt](docs/llms-full.txt) for LLM-readable docs, and [Context7](https://context7.com/bjornaer/kyberpunk) for up-to-date docs in your agent.
 
 ## Status
 
