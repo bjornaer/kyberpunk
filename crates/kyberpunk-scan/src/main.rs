@@ -1,41 +1,98 @@
-//! `kyberpunk scan`: offline inventory of quantum-vulnerable public-key crypto.
-//! Never touches the network except for an explicit endpoint probe.
+//! `kyberpunk`: offline inventory of quantum-vulnerable public-key crypto.
+//! Never touches the network except for an explicit `--tls` endpoint probe.
 
 use std::path::Path;
 use std::process::ExitCode;
 
-use kyberpunk_scan::{Finding, cbom, files, source, tls};
+use kyberpunk_scan::{Finding, cbom, files, report, rules, source, tls};
 
 const SKIP_DIRS: &[&str] = &[".git", "target", "node_modules", ".venv", "venv", "vendor"];
 const MAX_FILE: u64 = 4 << 20;
 
-const USAGE: &str = "usage: kyberpunk scan [--cbom FILE] [--tls HOST[:PORT]]... [PATH]...";
+const HELP: &str = "\
+kyberpunk finds RSA and elliptic-curve cryptography in code, keys, certificates
+and TLS endpoints. Pre-audit. Runs offline; only --tls touches the network.
+
+USAGE
+    kyberpunk scan [OPTIONS] [PATH]...
+    kyberpunk explain RULE-OR-FINDING-ID
+    kyberpunk --help | --version
+
+SCAN OPTIONS
+    --format text|json|sarif   Output format (default text)
+    --json                     Same as --format json
+    --cbom FILE                Also write a CycloneDX 1.6 CBOM to FILE
+    --tls HOST[:PORT]          Probe a TLS endpoint (repeatable; port 443 default)
+
+EXIT CODES
+    0  no quantum-vulnerable findings
+    1  quantum-vulnerable findings
+    2  usage error
+    3  internal error (for example, the CBOM could not be written)
+
+EXAMPLES
+    kyberpunk scan .
+    kyberpunk scan --format sarif . > kyberpunk.sarif
+    kyberpunk explain KP001
+";
 
 fn main() -> ExitCode {
-    let mut args = std::env::args().skip(1);
-    if args.next().as_deref() != Some("scan") {
-        eprintln!("{USAGE}");
-        return ExitCode::from(2);
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        Some("scan") => scan(&args[1..]),
+        Some("explain") => explain(&args[1..]),
+        Some("-h" | "--help" | "help") => {
+            print!("{HELP}");
+            ExitCode::SUCCESS
+        }
+        Some("-V" | "--version") => {
+            println!("kyberpunk {}", env!("CARGO_PKG_VERSION"));
+            ExitCode::SUCCESS
+        }
+        Some(other) => usage(&format!("unknown command `{other}`")),
+        None => usage("missing command"),
     }
-    let (mut cbom_out, mut hosts, mut paths) = (None, Vec::new(), Vec::new());
-    while let Some(a) = args.next() {
-        match (
-            a.as_str(),
-            a.starts_with("--").then(|| args.next()).flatten(),
-        ) {
-            ("--cbom", Some(v)) => cbom_out = Some(v),
-            ("--tls", Some(v)) => hosts.push(v),
-            (_, None) if !a.starts_with("--") => paths.push(a),
-            _ => {
-                eprintln!("{USAGE}");
-                return ExitCode::from(2);
+}
+
+fn usage(msg: &str) -> ExitCode {
+    eprintln!("error: {msg}. Run `kyberpunk --help` for usage.");
+    ExitCode::from(2)
+}
+
+fn scan(args: &[String]) -> ExitCode {
+    let (mut format, mut cbom_out, mut hosts, mut paths) = ("text", None, Vec::new(), Vec::new());
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--json" => format = "json",
+            "--format" => match it.next().map(String::as_str) {
+                Some(f @ ("text" | "json" | "sarif")) => format = f,
+                _ => return usage("--format takes text, json or sarif"),
+            },
+            "--cbom" => match it.next() {
+                Some(v) => cbom_out = Some(v.clone()),
+                None => return usage("--cbom takes a file path"),
+            },
+            "--tls" => match it.next() {
+                Some(v) => hosts.push(v.clone()),
+                None => return usage("--tls takes HOST[:PORT]"),
+            },
+            "-h" | "--help" => {
+                print!("{HELP}");
+                return ExitCode::SUCCESS;
             }
+            f if f.starts_with('-') => return usage(&format!("unknown option `{f}`")),
+            p => paths.push(p.to_owned()),
         }
     }
     if paths.is_empty() && hosts.is_empty() {
-        eprintln!("{USAGE}");
+        return usage("nothing to scan: pass a PATH (for example `.`) or --tls HOST");
+    }
+    if let Some(p) = paths.iter().find(|p| !Path::new(p).exists()) {
+        eprintln!("error: `{p}` does not exist. Pass an existing file or directory.");
         return ExitCode::from(2);
     }
+
     let mut findings = Vec::new();
     for p in &paths {
         walk(Path::new(p), &mut findings);
@@ -45,15 +102,44 @@ fn main() -> ExitCode {
     }
     // Stable sort: P1, P2, P3, then not vulnerable; scan order within each.
     findings.sort_by_key(|f| (f.priority() == 0, f.priority()));
-    summary(&findings);
+    match format {
+        "json" => println!("{:#}", report::json(&findings)),
+        "sarif" => println!("{:#}", report::sarif(&findings)),
+        _ => summary(&findings),
+    }
     if let Some(file) = cbom_out {
-        let json = serde_json::to_string_pretty(&cbom::render(&findings)).expect("json");
-        if let Err(e) = std::fs::write(&file, json + "\n") {
-            eprintln!("error: writing {file}: {e}");
-            return ExitCode::FAILURE;
+        let json = format!("{:#}\n", cbom::render(&findings));
+        if let Err(e) = std::fs::write(&file, json) {
+            eprintln!(
+                "error: cannot write CBOM to `{file}`: {e}. Check the directory exists and is writable."
+            );
+            return ExitCode::from(3);
         }
     }
-    ExitCode::SUCCESS
+    ExitCode::from(u8::from(findings.iter().any(|f| f.vulnerable)))
+}
+
+fn explain(args: &[String]) -> ExitCode {
+    let Some(id) = args.first() else {
+        return usage(
+            "explain takes a rule ID such as KP001, or a finding ID from `--format json`",
+        );
+    };
+    let rule_id = id.split(':').next().unwrap_or(id);
+    match rules::get(rule_id) {
+        Some(r) => {
+            print!("{}", rules::explain(r));
+            ExitCode::SUCCESS
+        }
+        None => {
+            let known: Vec<&str> = rules::RULES.iter().map(|r| r.id).collect();
+            eprintln!(
+                "error: unknown rule `{rule_id}`. Known rules: {}.",
+                known.join(", ")
+            );
+            ExitCode::from(2)
+        }
+    }
 }
 
 fn walk(path: &Path, out: &mut Vec<Finding>) {
@@ -115,5 +201,6 @@ fn summary(findings: &[Finding]) {
             "P1 key exchange, encryption, private keys (harvest now, decrypt later); \
              P2 signatures and other code; P3 certificates and public keys"
         );
+        println!("Why and how to fix: kyberpunk explain KP001 (rule IDs in --format json)");
     }
 }

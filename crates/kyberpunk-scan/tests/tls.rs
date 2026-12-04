@@ -49,7 +49,7 @@ fn probe(addr: &str) -> String {
         .args(["scan", "--tls", addr])
         .output()
         .unwrap();
-    assert!(out.status.success());
+    assert_eq!(out.status.code(), Some(1), "vulnerable cert => exit 1");
     String::from_utf8(out.stdout).unwrap()
 }
 

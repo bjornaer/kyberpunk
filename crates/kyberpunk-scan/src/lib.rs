@@ -3,6 +3,8 @@
 
 pub mod cbom;
 pub mod files;
+pub mod report;
+pub mod rules;
 pub mod source;
 pub mod tls;
 

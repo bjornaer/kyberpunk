@@ -9,7 +9,7 @@ fn fixtures() {
         ])
         .output()
         .unwrap();
-    assert!(out.status.success());
+    assert_eq!(out.status.code(), Some(1));
     let s = String::from_utf8(out.stdout).unwrap();
     for (file, alg, vuln) in [
         ("ed25519.pem", "Ed25519", true),
@@ -47,7 +47,8 @@ fn cbom() {
         ))
         .status()
         .unwrap()
-        .success();
+        .code()
+        == Some(1);
     assert!(ok);
     let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     std::fs::remove_file(&file).unwrap();
