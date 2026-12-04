@@ -2,7 +2,7 @@
 
 > Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
 
-Pre-audit. Primitives come from AWS-LC via aws-lc-rs; Kyberpunk only composes them. The scanner covers Python, Go, Java, JavaScript/TypeScript, C/C++ and Rust, key and certificate files, and TLS endpoints; the library is Rust, Python, Go, Node.js and C.
+Pre-audit. Primitives come from AWS-LC via aws-lc-rs; Kyberpunk only composes them. The scanner covers Python, Go, Java, JavaScript/TypeScript, C/C++ and Rust, key and certificate files, and TLS endpoints; the library is Rust, Python, Go, Node.js, Java (JCA) and C.
 
 ## Start here
 

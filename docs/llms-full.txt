@@ -49,7 +49,7 @@ Output formats: text, JSON (`--json`), SARIF 2.1.0 (`--format sarif`) and a Cycl
 
 **Judge.** Each finding has a rule ID and a priority: P1 for anything exposed to "harvest now, decrypt later" (key exchange, encryption, private keys, endpoints without hybrid TLS), P2 for signatures and other code, P3 for certificates and public keys. `kyberpunk explain KP001` prints why a rule matters and how to fix it. Planned: policy profiles that map each finding to the NIST IR 8547, CNSA 2.0 or BSI deadlines, and risk scoring by data lifetime and exposure.
 
-**Replace.** A small library, in Rust, Python, Go and Node.js (plus a C ABI), whose default is hybrid: X25519 + ML-KEM-768 for encryption, ML-DSA-65 + Ed25519 for signatures. Keys are typed, nonces and randomness are never caller-supplied, and every key, ciphertext and signature carries a format version and algorithm ID ([formats](docs/FORMAT.md)). Planned: a Java (JCA) provider, and codemods that rewrite common patterns.
+**Replace.** A small library, in Rust, Python, Go, Node.js and Java (a JCA provider), plus a C ABI, whose default is hybrid: X25519 + ML-KEM-768 for encryption, ML-DSA-65 + Ed25519 for signatures. Keys are typed, nonces and randomness are never caller-supplied, and every key, ciphertext and signature carries a format version and algorithm ID ([formats](docs/FORMAT.md)). Planned: codemods that rewrite common patterns.
 
 ## Before and after
 
@@ -111,7 +111,7 @@ Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`
 | --- | --- | --- |
 | Scanner | Python, Go, Java, JS/TS, C/C++, Rust; PEM/DER/OpenSSH keys and certificates; TLS endpoints; text, JSON, SARIF, CBOM | More languages (C#, Kotlin, Swift, PHP, Ruby); infrastructure config (nginx, OpenSSH, Kubernetes) |
 | Judge | Fixed P1/P2/P3 priority, rule IDs, `explain` | Policy profiles (NIST IR 8547, CNSA 2.0, BSI, custom), risk scoring, codemods, size-impact warnings |
-| Library | Rust, Python, Go, Node.js and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC | Java (JCA) provider; standard-compatible formats (X-Wing, LAMPS composite) |
+| Library | Rust, Python, Go, Node.js, Java (JCA) and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC | Standard-compatible formats (X-Wing, LAMPS composite); packages on registries at v0.1 |
 | CI | GitHub Action and GitLab template with SARIF and baseline | Release binaries, Marketplace listing |
 | Assurance | NIST known-answer tests, OpenSSL interop, fuzzing in CI | External audit, OSS-Fuzz, timing-leak checks, FIPS mode |
 
@@ -921,7 +921,7 @@ Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/skills/migrate
 name: migrate-to-post-quantum
 description: Find and replace RSA and elliptic-curve cryptography with hybrid post-quantum crypto using Kyberpunk. Use when the user asks to remove or replace RSA, ECC, ECDH, ECDSA, EdDSA or Ed25519, to make code quantum-safe, post-quantum or PQC-ready, to prepare for the NIST IR 8547 deadlines (2030/2035), to inventory cryptography (CBOM), or to block new RSA/ECC in CI. Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
 license: Apache-2.0
-compatibility: Needs the kyberpunk CLI (cargo install --locked --git https://github.com/bjornaer/kyberpunk kyberpunk-scan). The library is Rust, Python, Go, Node.js and C; a Java provider is planned.
+compatibility: Needs the kyberpunk CLI (cargo install --locked --git https://github.com/bjornaer/kyberpunk kyberpunk-scan). The library is Rust, Python, Go, Node.js, Java (JCA provider) and C.
 metadata:
   project: https://github.com/bjornaer/kyberpunk
   status: pre-audit
@@ -968,7 +968,7 @@ cryptography itself, and neither should you.
   must be re-encrypted or when old keys must stay for reading or verifying.
 - Signature rollout: ship verifiers that accept the new signatures before
   switching signers.
-- If the language has no Kyberpunk binding yet (Java), do not
+- If the language has no Kyberpunk binding (for example C#, PHP, Ruby), do not
   invent one: fix TLS settings, list the remaining findings, and suggest a
   baseline so they don't grow.
 - Findings marked `(heuristic)` in `detail` are guesses from variable names;
