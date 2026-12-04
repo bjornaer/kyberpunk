@@ -3,15 +3,17 @@
 
 use serde_json::{Value, json};
 
+use crate::policy::Policy;
 use crate::{Finding, rules};
 
 pub const JSON_SCHEMA: &str = "kyberpunk.scan/1";
 
-pub fn json(findings: &[Finding]) -> Value {
+pub fn json(findings: &[Finding], policy: &Policy) -> Value {
     let count = |p| findings.iter().filter(|f| f.priority() == p).count();
     json!({
         "schema": JSON_SCHEMA,
         "tool": {"name": "kyberpunk", "version": env!("CARGO_PKG_VERSION")},
+        "policy": {"name": policy.name, "source": policy.source},
         "summary": {
             "total": findings.len(),
             "vulnerable": findings.iter().filter(|f| f.vulnerable).count(),
@@ -28,11 +30,14 @@ pub fn json(findings: &[Finding]) -> Value {
             "line": f.line,
             "detail": f.detail,
             "baseline": f.baseline,
+            "deadline": policy.deadline(f).map(|d| d.migrate_by),
+            "disallowed_after": policy.deadline(f).and_then(|d| d.disallowed_after),
+            "fix": f.vulnerable.then(|| f.rule().fix),
         })).collect::<Vec<_>>(),
     })
 }
 
-pub fn sarif(findings: &[Finding]) -> Value {
+pub fn sarif(findings: &[Finding], policy: &Policy) -> Value {
     let vulnerable: Vec<&Finding> = findings.iter().filter(|f| f.vulnerable).collect();
     let rules: Vec<Value> = rules::RULES
         .iter()
@@ -79,6 +84,11 @@ pub fn sarif(findings: &[Finding]) -> Value {
                 "locations": [location],
                 "partialFingerprints": {"kyberpunk/v1": f.id()},
                 "baselineState": if f.baseline { "unchanged" } else { "new" },
+                "properties": {
+                    "priority": f.priority(),
+                    "deadline": policy.deadline(f).map(|d| d.migrate_by),
+                    "policy": policy.name,
+                },
             })
         })
         .collect();

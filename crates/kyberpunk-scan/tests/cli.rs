@@ -161,3 +161,40 @@ fn explain_json() {
     assert_eq!(v["id"], "KP002");
     assert!(v["fix"].as_str().unwrap().contains("sig.sign"));
 }
+
+#[test]
+fn policy_deadlines() {
+    // Default NIST IR 8547: every vulnerable finding has a deadline and a fix.
+    let v = stdout_json(&run(&["scan", "--json", SRC]));
+    assert_eq!(v["policy"]["name"], "NIST IR 8547");
+    for f in v["findings"].as_array().unwrap() {
+        assert_eq!(f["deadline"], "2030-12-31", "{f}");
+        assert_eq!(f["disallowed_after"], "2035-12-31");
+        assert!(f["fix"].as_str().unwrap().len() > 10);
+    }
+    // BSI: key establishment 2031, signatures 2035.
+    let v = stdout_json(&run(&["scan", "--json", "--policy", "bsi-tr-02102-1", SRC]));
+    let dates: Vec<(&str, &str)> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| (f["rule"].as_str().unwrap(), f["deadline"].as_str().unwrap()))
+        .collect();
+    assert!(
+        dates.contains(&("KP001", "2031-12-31")) && dates.contains(&("KP002", "2035-12-31")),
+        "{dates:?}"
+    );
+    let text = String::from_utf8(run(&["scan", "--policy", "bsi-tr-02102-1", SRC]).stdout).unwrap();
+    assert!(
+        text.contains("Deadlines (BSI TR-02102-1): migrate"),
+        "{text}"
+    );
+
+    let bad = run(&["scan", "--policy", "nope", SRC]);
+    assert_eq!(bad.status.code(), Some(2));
+    assert!(
+        String::from_utf8(bad.stderr)
+            .unwrap()
+            .contains("nist-ir-8547")
+    );
+}

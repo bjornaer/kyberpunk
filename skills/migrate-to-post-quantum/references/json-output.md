@@ -8,6 +8,7 @@ but never removed or changed in meaning. Breaking changes get `kyberpunk.scan/2`
 {
   "schema": "kyberpunk.scan/1",
   "tool": {"name": "kyberpunk", "version": "0.1.0"},
+  "policy": {"name": "NIST IR 8547", "source": "NIST IR 8547 (final, October 2026), Tables 2 and 4, ..."},
   "summary": {"total": 7, "vulnerable": 7, "p1": 3, "p2": 3, "p3": 1},
   "findings": [
     {
@@ -19,7 +20,11 @@ but never removed or changed in meaning. Breaking changes get `kyberpunk.scan/2`
       "algorithm": "RSA",
       "location": "./orders/crypto.py",
       "line": 10,
-      "detail": "call padding.OAEP, call padding.MGF1"
+      "detail": "call padding.OAEP, call padding.MGF1",
+      "baseline": false,
+      "deadline": "2030-12-31",
+      "disallowed_after": "2035-12-31",
+      "fix": "Replace with hybrid X25519 + ML-KEM-768: kyberpunk kem.seal / kem.open. ..."
     }
   ]
 }
@@ -36,6 +41,12 @@ but never removed or changed in meaning. Breaking changes get `kyberpunk.scan/2`
 | `location` | File path as scanned, `host:port` for endpoints, `host:port chain[i]` for their certificates. |
 | `line` | 1-based line for code findings, otherwise `null`. |
 | `detail` | Human-readable evidence (calls on the line, certificate subject and expiry). Free text; do not parse. |
+| `baseline` | `true` if the finding is in the `--baseline` file (reported, but doesn't fail the scan). |
+| `deadline` | Migrate-by date (`YYYY-MM-DD`) under the selected [policy](../policies.md); `null` if not vulnerable. |
+| `disallowed_after` | Hard stop date if the policy sets one, else `null`. |
+| `fix` | What to do (same text as `kyberpunk explain`); `null` if not vulnerable. |
+
+`policy` (top level) names the profile and its source. These fields were added within `kyberpunk.scan/1` (additive).
 
 Findings are sorted by priority (1, 2, 3, then 0).
 

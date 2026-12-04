@@ -49,7 +49,7 @@ Until v0.1 there are no release binaries; `cargo install` builds from source and
 
 Output formats: text, JSON (`--json`), SARIF 2.1.0 (`--format sarif`) and a CycloneDX 1.6 cryptography bill of materials (`--cbom FILE`). The scanner runs offline; only `--tls` opens network connections, and only to the hosts you name. Recall and precision per language are measured on a corpus of 40 real repositories, see [`corpus/RESULTS.md`](corpus/RESULTS.md).
 
-**Judge.** Each finding has a rule ID and a priority: P1 for anything exposed to "harvest now, decrypt later" (key exchange, encryption, private keys, endpoints without hybrid TLS), P2 for signatures and other code, P3 for certificates and public keys. `kyberpunk explain KP001` prints why a rule matters and how to fix it. Planned: policy profiles that map each finding to the NIST IR 8547, CNSA 2.0 or BSI deadlines, and risk scoring by data lifetime and exposure.
+**Judge.** Each finding has a rule ID and a priority: P1 for anything exposed to "harvest now, decrypt later" (key exchange, encryption, private keys, endpoints without hybrid TLS), P2 for signatures and other code, P3 for certificates and public keys. `kyberpunk explain KP001` prints why a rule matters and how to fix it. Each finding also gets a deadline from a policy profile (`--policy`): NIST IR 8547 (default), the federal high-value dates from OMB M-26-15, BSI TR-02102-1, or your own YAML ([policies](docs/policies.md)). Planned: CNSA 2.0, and risk scoring by data lifetime and exposure.
 
 **Replace.** A small library, in Rust, Python, Go, Node.js and Java (a JCA provider), plus a C ABI, whose default is hybrid: X25519 + ML-KEM-768 for encryption, ML-DSA-65 + Ed25519 for signatures. Keys are typed, nonces and randomness are never caller-supplied, and every key, ciphertext and signature carries a format version and algorithm ID ([formats](docs/FORMAT.md)). Planned: codemods that rewrite common patterns.
 
@@ -112,7 +112,7 @@ Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`
 | Area | Works now | Planned |
 | --- | --- | --- |
 | Scanner | Python, Go, Java, JS/TS, C/C++, Rust; PEM/DER/OpenSSH keys and certificates; TLS endpoints; text, JSON, SARIF, CBOM | More languages (C#, Kotlin, Swift, PHP, Ruby); infrastructure config (nginx, OpenSSH, Kubernetes) |
-| Judge | Fixed P1/P2/P3 priority, rule IDs, `explain` | Policy profiles (NIST IR 8547, CNSA 2.0, BSI, custom), risk scoring, codemods, size-impact warnings |
+| Judge | P1/P2/P3 priority, rule IDs, `explain`, policy deadlines (NIST IR 8547, OMB M-26-15, BSI, custom YAML) | CNSA 2.0 profile, risk scoring, codemods, size-impact warnings |
 | Library | Rust, Python, Go, Node.js, Java (JCA) and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC | Standard-compatible formats (X-Wing, LAMPS composite); packages on registries at v0.1 |
 | CI | GitHub Action and GitLab template with SARIF and baseline | Release binaries, Marketplace listing |
 | Assurance | NIST known-answer tests, OpenSSL interop, fuzzing in CI | External audit, OSS-Fuzz, timing-leak checks, FIPS mode |
@@ -702,7 +702,7 @@ NIST IR 8547 (final, 27 October 2026) deprecates every quantum-vulnerable public
 4. **Certificates (P3)** move at renewal once your CA issues post-quantum or composite certificates.
 5. **Stop regressions.** Run the scan in CI with a baseline so no new RSA or ECC lands ([CI](../ci.md)).
 
-Planned: policy profiles that attach the NIST IR 8547 (and CNSA 2.0, BSI) date to each finding automatically.
+Every finding already carries its NIST IR 8547 deadline (`deadline` in `--json` output). Federal high-value systems: `--policy nist-ir-8547-federal` (key establishment by 2030-12-31, signatures by 2031-12-31). Germany: `--policy bsi-tr-02102-1`. Your own dates: a YAML [policy](../policies.md).
 
 ## Next steps
 
@@ -716,13 +716,16 @@ Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/reference
 # CLI reference
 
 ```
-kyberpunk scan [--format text|json|sarif] [--json] [--cbom FILE] [--tls HOST[:PORT]]... [PATH]...
+kyberpunk scan [--format text|json|sarif] [--json] [--cbom FILE] [--tls HOST[:PORT]]...
+               [--baseline FILE] [--policy NAME|FILE] [PATH]...
 kyberpunk explain [--json] RULE-OR-FINDING-ID
 kyberpunk --help | --version
 ```
 
 The scanner runs offline. Only `--tls` opens network connections, and only to
 the hosts you name.
+
+`--policy` picks the deadlines attached to each finding: `nist-ir-8547` (default), `nist-ir-8547-federal`, `bsi-tr-02102-1`, or a YAML file. See [policies](../policies.md).
 
 ## Exit codes
 
@@ -753,6 +756,56 @@ accepts a finding ID from `--json` output.
 
 ---
 
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/policies.md
+
+# Policy profiles
+
+A policy profile gives every quantum-vulnerable finding a deadline: the date by which it should be migrated (`deadline`) and, where the source sets one, the date after which it is no longer allowed (`disallowed_after`). Pick one with `--policy`; the default is `nist-ir-8547`.
+
+```
+kyberpunk scan --policy bsi-tr-02102-1 .
+kyberpunk scan --json --policy ./acme-policy.yaml .
+```
+
+Key exchange and encryption (rules KP001, KP003, KP004) and signatures (KP002, KP006) can have different dates. Private and public key files (KP005, KP007) get the earlier of the two, because the same key can serve either purpose.
+
+## Built-in profiles
+
+| Profile | Key exchange / encryption | Signatures | Source |
+| --- | --- | --- | --- |
+| `nist-ir-8547` (default) | migrate by 2030-12-31, disallowed after 2035-12-31 | migrate by 2030-12-31, disallowed after 2035-12-31 | NIST IR 8547 (final, October 2026), Tables 2 and 4: ECDSA, EdDSA, RSA, finite-field and elliptic-curve DH/MQV "Deprecated after 2030, Disallowed after 2035" |
+| `nist-ir-8547-federal` | 2030-12-31 | 2031-12-31 | NIST IR 8547 Sec. 4, citing EO 14412 and OMB M-26-15: high value assets and high impact systems adopt PQC for key establishment by December 31, 2030, and for digital signatures by December 31, 2031 |
+| `bsi-tr-02102-1` | 2031-12-31 | 2035-12-31 (DSA: 2029-12-31) | BSI TR-02102-1 version 2026-01: classical key agreement alone "only recommended until the end of 2031" (end of 2030 for very high protection requirements), classical signatures "only recommended until the end of 2035", DSA "only recommended until 2029" |
+
+Planned: CNSA 2.0. Its per-category dates will be added once checked against the NSA source.
+
+## Custom profiles
+
+A YAML file with the same fields:
+
+```yaml
+name: Acme internal
+source: Acme security standard 4.2
+key_establishment:
+  migrate_by: 2028-06-30
+signature:
+  migrate_by: 2029-12-31
+  disallowed_after: 2031-12-31
+overrides:
+  - algorithm: Ed25519   # applies when the finding's algorithm starts with this
+    migrate_by: 2030-12-31
+```
+
+Dates must be `YYYY-MM-DD`. An invalid file is a usage error (exit code 2) that says what is wrong.
+
+## Where deadlines appear
+
+- Text: one line after the summary, for example `Deadlines (NIST IR 8547): migrate 7 by 2030-12-31`.
+- JSON: `policy` at the top level; `deadline`, `disallowed_after` and `fix` on each finding ([schema](reference/json-output.md)).
+- SARIF: `properties.deadline`, `properties.priority`, `properties.policy` on each result.
+
+---
+
 Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/reference/json-output.md
 
 # JSON output (`kyberpunk.scan/1`)
@@ -765,6 +818,7 @@ but never removed or changed in meaning. Breaking changes get `kyberpunk.scan/2`
 {
   "schema": "kyberpunk.scan/1",
   "tool": {"name": "kyberpunk", "version": "0.1.0"},
+  "policy": {"name": "NIST IR 8547", "source": "NIST IR 8547 (final, October 2026), Tables 2 and 4, ..."},
   "summary": {"total": 7, "vulnerable": 7, "p1": 3, "p2": 3, "p3": 1},
   "findings": [
     {
@@ -776,7 +830,11 @@ but never removed or changed in meaning. Breaking changes get `kyberpunk.scan/2`
       "algorithm": "RSA",
       "location": "./orders/crypto.py",
       "line": 10,
-      "detail": "call padding.OAEP, call padding.MGF1"
+      "detail": "call padding.OAEP, call padding.MGF1",
+      "baseline": false,
+      "deadline": "2030-12-31",
+      "disallowed_after": "2035-12-31",
+      "fix": "Replace with hybrid X25519 + ML-KEM-768: kyberpunk kem.seal / kem.open. ..."
     }
   ]
 }
@@ -793,6 +851,12 @@ but never removed or changed in meaning. Breaking changes get `kyberpunk.scan/2`
 | `location` | File path as scanned, `host:port` for endpoints, `host:port chain[i]` for their certificates. |
 | `line` | 1-based line for code findings, otherwise `null`. |
 | `detail` | Human-readable evidence (calls on the line, certificate subject and expiry). Free text; do not parse. |
+| `baseline` | `true` if the finding is in the `--baseline` file (reported, but doesn't fail the scan). |
+| `deadline` | Migrate-by date (`YYYY-MM-DD`) under the selected [policy](../policies.md); `null` if not vulnerable. |
+| `disallowed_after` | Hard stop date if the policy sets one, else `null`. |
+| `fix` | What to do (same text as `kyberpunk explain`); `null` if not vulnerable. |
+
+`policy` (top level) names the profile and its source. These fields were added within `kyberpunk.scan/1` (additive).
 
 Findings are sorted by priority (1, 2, 3, then 0).
 
@@ -941,7 +1005,9 @@ cryptography itself, and neither should you.
    (read stderr; it says what to do), 3 an internal error.
 2. **Read the findings.** Each has `id`, `rule` (KP000-KP007), `priority`
    (1 most urgent), `kind`, `algorithm`, `location`, `line`, `detail`.
-   Work in priority order: P1, then P2, then P3. Schema:
+   Work in priority order: P1, then P2, then P3. Each vulnerable finding has
+   a `deadline` and a `fix`; ask which policy applies (`--policy
+   nist-ir-8547`, `nist-ir-8547-federal`, `bsi-tr-02102-1` or a YAML file). Schema:
    [references/json-output.md](references/json-output.md).
 3. **Understand one rule.** `kyberpunk explain --json KP001` returns what the
    rule means, why it matters and the fix.

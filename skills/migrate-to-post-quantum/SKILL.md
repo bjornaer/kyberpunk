@@ -20,7 +20,9 @@ cryptography itself, and neither should you.
    (read stderr; it says what to do), 3 an internal error.
 2. **Read the findings.** Each has `id`, `rule` (KP000-KP007), `priority`
    (1 most urgent), `kind`, `algorithm`, `location`, `line`, `detail`.
-   Work in priority order: P1, then P2, then P3. Schema:
+   Work in priority order: P1, then P2, then P3. Each vulnerable finding has
+   a `deadline` and a `fix`; ask which policy applies (`--policy
+   nist-ir-8547`, `nist-ir-8547-federal`, `bsi-tr-02102-1` or a YAML file). Schema:
    [references/json-output.md](references/json-output.md).
 3. **Understand one rule.** `kyberpunk explain --json KP001` returns what the
    rule means, why it matters and the fix.

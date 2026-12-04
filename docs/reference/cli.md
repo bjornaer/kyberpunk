@@ -1,13 +1,16 @@
 # CLI reference
 
 ```
-kyberpunk scan [--format text|json|sarif] [--json] [--cbom FILE] [--tls HOST[:PORT]]... [PATH]...
+kyberpunk scan [--format text|json|sarif] [--json] [--cbom FILE] [--tls HOST[:PORT]]...
+               [--baseline FILE] [--policy NAME|FILE] [PATH]...
 kyberpunk explain [--json] RULE-OR-FINDING-ID
 kyberpunk --help | --version
 ```
 
 The scanner runs offline. Only `--tls` opens network connections, and only to
 the hosts you name.
+
+`--policy` picks the deadlines attached to each finding: `nist-ir-8547` (default), `nist-ir-8547-federal`, `bsi-tr-02102-1`, or a YAML file. See [policies](../policies.md).
 
 ## Exit codes
 
