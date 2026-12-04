@@ -1,0 +1,37 @@
+# CLI reference
+
+```
+kyberpunk scan [--format text|json|sarif] [--json] [--cbom FILE] [--tls HOST[:PORT]]... [PATH]...
+kyberpunk explain RULE-OR-FINDING-ID
+kyberpunk --help | --version
+```
+
+The scanner runs offline. Only `--tls` opens network connections, and only to
+the hosts you name.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Scan finished, no quantum-vulnerable findings |
+| 1 | Scan finished, quantum-vulnerable findings |
+| 2 | Usage error (unknown option, missing argument, path does not exist) |
+| 3 | Internal error (for example, the CBOM file could not be written) |
+
+Every error message starts with `error:` and says what to do next.
+
+## Rules
+
+`kyberpunk explain KP001` prints why a rule matters and how to fix it. It also
+accepts a finding ID from `--json` output.
+
+| Rule | Priority | What |
+| --- | --- | --- |
+| KP000 | 0 | Post-quantum or hybrid crypto (informational) |
+| KP001 | 1 | Key exchange or public-key encryption in code (RSA-OAEP, ECDH, X25519) |
+| KP002 | 2 | Signature or key generation in code (RSA, ECDSA, EdDSA) |
+| KP003 | 1 | TLS configuration that drops X25519MLKEM768 |
+| KP004 | 1 | TLS endpoint that does not offer X25519MLKEM768 |
+| KP005 | 1 | RSA or elliptic-curve private key |
+| KP006 | 3 | Certificate with an RSA or elliptic-curve key |
+| KP007 | 3 | RSA or elliptic-curve public key |

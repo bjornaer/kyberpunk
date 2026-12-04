@@ -1,0 +1,121 @@
+//! CLI contract: formats, exit codes, explain, actionable errors.
+
+use std::process::{Command, Output};
+
+const SRC: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/src");
+const PY_AFTER: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../examples/python/rsa_oaep_after.py"
+);
+
+fn run(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_kyberpunk"))
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn stdout_json(o: &Output) -> serde_json::Value {
+    serde_json::from_slice(&o.stdout).unwrap()
+}
+
+#[test]
+fn exit_codes() {
+    assert_eq!(run(&["scan", SRC]).status.code(), Some(1), "findings");
+    assert_eq!(run(&["scan", PY_AFTER]).status.code(), Some(0), "clean");
+    assert_eq!(run(&[]).status.code(), Some(2));
+    assert_eq!(run(&["scan"]).status.code(), Some(2));
+    assert_eq!(run(&["scan", "--bogus", "."]).status.code(), Some(2));
+    assert_eq!(
+        run(&["scan", "--format", "xml", "."]).status.code(),
+        Some(2)
+    );
+    assert_eq!(run(&["scan", "/no/such/path"]).status.code(), Some(2));
+    assert_eq!(
+        run(&["scan", "--cbom", "/no/such/dir/x.json", PY_AFTER])
+            .status
+            .code(),
+        Some(3)
+    );
+}
+
+#[test]
+fn errors_say_what_to_do() {
+    for args in [
+        &["scan"][..],
+        &["scan", "--bogus"],
+        &["scan", "/no/such/path"],
+        &["explain", "KP999"],
+    ] {
+        let err = String::from_utf8(run(args).stderr).unwrap();
+        assert!(err.starts_with("error: "), "{args:?}: {err}");
+        assert!(
+            err.contains("Run `kyberpunk --help`")
+                || err.contains("Pass an")
+                || err.contains("Known rules"),
+            "{args:?}: {err}"
+        );
+    }
+}
+
+#[test]
+fn json_output() {
+    let v = stdout_json(&run(&["scan", "--json", SRC]));
+    assert_eq!(v["schema"], "kyberpunk.scan/1");
+    let f = &v["findings"][0];
+    for key in [
+        "id",
+        "rule",
+        "priority",
+        "vulnerable",
+        "kind",
+        "algorithm",
+        "location",
+        "line",
+        "detail",
+    ] {
+        assert!(f.get(key).is_some(), "missing {key}");
+    }
+    assert!(
+        f["id"]
+            .as_str()
+            .unwrap()
+            .starts_with(f["rule"].as_str().unwrap())
+    );
+    assert_eq!(
+        v["summary"]["vulnerable"],
+        v["findings"].as_array().unwrap().len()
+    );
+}
+
+#[test]
+fn sarif_output() {
+    let v = stdout_json(&run(&["scan", "--format", "sarif", SRC]));
+    assert_eq!(v["version"], "2.1.0");
+    let run0 = &v["runs"][0];
+    let rules: Vec<&str> = run0["tool"]["driver"]["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["id"].as_str().unwrap())
+        .collect();
+    for r in run0["results"].as_array().unwrap() {
+        assert!(rules.contains(&r["ruleId"].as_str().unwrap()));
+        let loc = &r["locations"][0]["physicalLocation"];
+        assert!(loc["region"]["startLine"].as_u64().unwrap() > 0);
+        assert!(["error", "warning", "note"].contains(&r["level"].as_str().unwrap()));
+    }
+}
+
+#[test]
+fn explain_rule_and_finding_id() {
+    let o = run(&["explain", "KP001"]);
+    assert_eq!(o.status.code(), Some(0));
+    let s = String::from_utf8(o.stdout).unwrap();
+    assert!(s.contains("Why it matters:") && s.contains("Fix:") && s.contains("kem.seal"));
+    let id = stdout_json(&run(&["scan", "--json", SRC]))["findings"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(run(&["explain", &id]).status.code(), Some(0), "{id}");
+}

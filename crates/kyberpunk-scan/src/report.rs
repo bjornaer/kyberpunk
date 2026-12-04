@@ -1,0 +1,96 @@
+//! Machine-readable scan output: versioned JSON (docs/reference/json-output.md)
+//! and SARIF 2.1.0 for code scanning.
+
+use serde_json::{Value, json};
+
+use crate::{Finding, rules};
+
+pub const JSON_SCHEMA: &str = "kyberpunk.scan/1";
+
+pub fn json(findings: &[Finding]) -> Value {
+    let count = |p| findings.iter().filter(|f| f.priority() == p).count();
+    json!({
+        "schema": JSON_SCHEMA,
+        "tool": {"name": "kyberpunk", "version": env!("CARGO_PKG_VERSION")},
+        "summary": {
+            "total": findings.len(),
+            "vulnerable": findings.iter().filter(|f| f.vulnerable).count(),
+            "p1": count(1), "p2": count(2), "p3": count(3),
+        },
+        "findings": findings.iter().map(|f| json!({
+            "id": f.id(),
+            "rule": f.rule().id,
+            "priority": f.priority(),
+            "vulnerable": f.vulnerable,
+            "kind": f.kind,
+            "algorithm": f.algorithm,
+            "location": f.location,
+            "line": f.line,
+            "detail": f.detail,
+        })).collect::<Vec<_>>(),
+    })
+}
+
+pub fn sarif(findings: &[Finding]) -> Value {
+    let vulnerable: Vec<&Finding> = findings.iter().filter(|f| f.vulnerable).collect();
+    let rules: Vec<Value> = rules::RULES
+        .iter()
+        .filter(|r| r.id != "KP000")
+        .map(|r| {
+            json!({
+                "id": r.id,
+                "name": r.name,
+                "shortDescription": {"text": r.title},
+                "fullDescription": {"text": r.why},
+                "help": {"text": r.fix},
+                "helpUri": "https://bjornaer.github.io/kyberpunk/migration-guide.html",
+            })
+        })
+        .collect();
+    let results: Vec<Value> = vulnerable
+        .iter()
+        .map(|f| {
+            let level = match f.priority() {
+                1 => "error",
+                2 => "warning",
+                _ => "note",
+            };
+            let text = if f.detail.is_empty() {
+                format!("{} ({})", f.algorithm, f.rule().title)
+            } else {
+                format!("{}: {} ({})", f.algorithm, f.detail, f.rule().title)
+            };
+            let location = if f.kind == "endpoint" || f.location.contains(" chain[") {
+                json!({"logicalLocations": [{"name": f.location, "kind": "resource"}]})
+            } else {
+                let uri = f.location.strip_prefix("./").unwrap_or(&f.location);
+                let mut loc = json!({"artifactLocation": {"uri": uri}});
+                // SARIF forbids an empty region; key/cert files have no line.
+                if let Some(l) = f.line {
+                    loc["region"] = json!({"startLine": l});
+                }
+                json!({"physicalLocation": loc})
+            };
+            json!({
+                "ruleId": f.rule().id,
+                "level": level,
+                "message": {"text": text},
+                "locations": [location],
+                "partialFingerprints": {"kyberpunk/v1": f.id()},
+            })
+        })
+        .collect();
+    json!({
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {"driver": {
+                "name": "kyberpunk",
+                "version": env!("CARGO_PKG_VERSION"),
+                "informationUri": "https://github.com/bjornaer/kyberpunk",
+                "rules": rules,
+            }},
+            "results": results,
+        }],
+    })
+}

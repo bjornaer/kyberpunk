@@ -46,7 +46,9 @@ def git(d, *args, check=True):
 def scan(d):
     """Set of `path` / `path:line` keys for vulnerable findings, plus detail."""
     with tempfile.NamedTemporaryFile(suffix=".json") as f:
-        subprocess.run([BIN, "scan", "--cbom", f.name, str(d)], check=True, capture_output=True)
+        r = subprocess.run([BIN, "scan", "--cbom", f.name, str(d)], capture_output=True)
+        if r.returncode not in (0, 1):  # 1 = findings, anything else is a failure
+            sys.exit(f"scan of {d} failed ({r.returncode}):\n{r.stderr.decode()}")
         bom = json.load(open(f.name))
     found = {}
     for c in bom["components"]:
