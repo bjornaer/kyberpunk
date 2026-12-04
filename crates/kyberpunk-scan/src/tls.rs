@@ -56,6 +56,7 @@ pub fn probe(target: &str) -> Vec<Finding> {
         } else {
             "X25519MLKEM768 not offered".into()
         },
+        baseline: false,
     }];
     for (i, c) in certs.iter().enumerate() {
         out.extend(files::object(

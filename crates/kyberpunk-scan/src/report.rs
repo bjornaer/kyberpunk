@@ -27,6 +27,7 @@ pub fn json(findings: &[Finding]) -> Value {
             "location": f.location,
             "line": f.line,
             "detail": f.detail,
+            "baseline": f.baseline,
         })).collect::<Vec<_>>(),
     })
 }
@@ -77,6 +78,7 @@ pub fn sarif(findings: &[Finding]) -> Value {
                 "message": {"text": text},
                 "locations": [location],
                 "partialFingerprints": {"kyberpunk/v1": f.id()},
+                "baselineState": if f.baseline { "unchanged" } else { "new" },
             })
         })
         .collect();

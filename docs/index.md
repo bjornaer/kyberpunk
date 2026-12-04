@@ -10,3 +10,4 @@ Pre-audit. Source: [github.com/bjornaer/kyberpunk](https://github.com/bjornaer/k
 - [Migration guide](migration-guide.html): RSA-OAEP to kem.seal, ECDSA to sig.sign, hybrid TLS in Go
 - [CLI reference](reference/cli.html): options, exit codes, rules
 - [JSON output](reference/json-output.html)
+- [CI integration](ci.html): GitHub Action and GitLab template

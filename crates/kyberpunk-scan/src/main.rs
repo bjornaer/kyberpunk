@@ -23,10 +23,13 @@ SCAN OPTIONS
     --json                     Same as --format json
     --cbom FILE                Also write a CycloneDX 1.6 CBOM to FILE
     --tls HOST[:PORT]          Probe a TLS endpoint (repeatable; port 443 default)
+    --baseline FILE            JSON output of an earlier scan; its findings are still
+                               reported but don't fail the scan (exit code 1 only
+                               for new ones). Create one: kyberpunk scan --json . > FILE
 
 EXIT CODES
     0  no quantum-vulnerable findings
-    1  quantum-vulnerable findings
+    1  quantum-vulnerable findings (with --baseline: new ones only)
     2  usage error
     3  internal error (for example, the CBOM could not be written)
 
@@ -61,6 +64,7 @@ fn usage(msg: &str) -> ExitCode {
 
 fn scan(args: &[String]) -> ExitCode {
     let (mut format, mut cbom_out, mut hosts, mut paths) = ("text", None, Vec::new(), Vec::new());
+    let mut baseline_file = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -72,6 +76,12 @@ fn scan(args: &[String]) -> ExitCode {
             "--cbom" => match it.next() {
                 Some(v) => cbom_out = Some(v.clone()),
                 None => return usage("--cbom takes a file path"),
+            },
+            "--baseline" => match it.next() {
+                Some(v) => baseline_file = Some(v.clone()),
+                None => {
+                    return usage("--baseline takes the path of an earlier `scan --json` output");
+                }
             },
             "--tls" => match it.next() {
                 Some(v) => hosts.push(v.clone()),
@@ -93,12 +103,24 @@ fn scan(args: &[String]) -> ExitCode {
         return ExitCode::from(2);
     }
 
+    let baseline = match baseline_file.as_deref().map(load_baseline) {
+        None => Vec::new(),
+        Some(Ok(keys)) => keys,
+        Some(Err(msg)) => {
+            eprintln!("error: {msg}");
+            return ExitCode::from(2);
+        }
+    };
+
     let mut findings = Vec::new();
     for p in &paths {
         walk(Path::new(p), &mut findings);
     }
     for h in &hosts {
         findings.extend(tls::probe(h));
+    }
+    for f in &mut findings {
+        f.baseline = baseline.contains(&f.baseline_key());
     }
     // Stable sort: P1, P2, P3, then not vulnerable; scan order within each.
     findings.sort_by_key(|f| (f.priority() == 0, f.priority()));
@@ -116,7 +138,40 @@ fn scan(args: &[String]) -> ExitCode {
             return ExitCode::from(3);
         }
     }
-    ExitCode::from(u8::from(findings.iter().any(|f| f.vulnerable)))
+    ExitCode::from(u8::from(
+        findings.iter().any(|f| f.vulnerable && !f.baseline),
+    ))
+}
+
+/// Baseline keys from an earlier `scan --json` output.
+fn load_baseline(file: &str) -> Result<Vec<String>, String> {
+    let bad = |why: String| {
+        format!(
+            "cannot use baseline `{file}`: {why}. Create one with `kyberpunk scan --json . > {file}`."
+        )
+    };
+    let text = std::fs::read_to_string(file).map_err(|e| bad(e.to_string()))?;
+    let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| bad(e.to_string()))?;
+    if v["schema"] != report::JSON_SCHEMA {
+        return Err(bad(format!("expected schema {}", report::JSON_SCHEMA)));
+    }
+    let s = |f: &serde_json::Value, k: &str| f[k].as_str().unwrap_or_default().to_owned();
+    Ok(v["findings"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .map(|f| {
+                    format!(
+                        "{}|{}|{}|{}",
+                        s(f, "rule"),
+                        s(f, "location"),
+                        s(f, "algorithm"),
+                        s(f, "detail")
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default())
 }
 
 fn explain(args: &[String]) -> ExitCode {
@@ -180,11 +235,14 @@ fn summary(findings: &[Finding]) {
             0 => "ok".to_string(),
             p => format!("P{p}"),
         };
-        let detail = if f.detail.is_empty() {
+        let mut detail = if f.detail.is_empty() {
             String::new()
         } else {
             format!(" ({})", f.detail)
         };
+        if f.baseline {
+            detail.push_str(" [baseline]");
+        }
         println!("{mark:2} {:11} {:24} {loc}{detail}", f.kind, f.algorithm);
     }
     let count = |p| findings.iter().filter(|f| f.priority() == p).count();
