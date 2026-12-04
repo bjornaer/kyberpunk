@@ -6,7 +6,7 @@ use std::process::ExitCode;
 
 use kyberpunk_scan::policy::{self, Policy};
 use kyberpunk_scan::risk::{self, Config};
-use kyberpunk_scan::{Finding, cbom, files, org, report, rules, source, tls};
+use kyberpunk_scan::{Finding, cbom, files, fix, org, report, rules, source, tls};
 
 const SKIP_DIRS: &[&str] = &[".git", "target", "node_modules", ".venv", "venv", "vendor"];
 const MAX_FILE: u64 = 4 << 20;
@@ -19,6 +19,9 @@ USAGE
     kyberpunk scan [OPTIONS] [PATH]...
     kyberpunk explain [--json] RULE-OR-FINDING-ID
     kyberpunk report [--format markdown|json] [--previous REPORT.json] [--title TEXT] SCAN.json...
+    kyberpunk fix [--write] [PATH]...     put X25519MLKEM768 first in TLS curve lists;
+                                          prints a patch (or applies it with --write) and
+                                          the recipe for everything it does not rewrite
     kyberpunk --help | --version
 
 SCAN OPTIONS
@@ -52,6 +55,7 @@ fn main() -> ExitCode {
         Some("scan") => scan(&args[1..]),
         Some("explain") => explain(&args[1..]),
         Some("report") => report_cmd(&args[1..]),
+        Some("fix") => fix_cmd(&args[1..]),
         Some("-h" | "--help" | "help") => {
             print!("{HELP}");
             ExitCode::SUCCESS
@@ -302,6 +306,123 @@ fn report_cmd(args: &[String]) -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+/// Files under `path`, skipping the same directories as `scan`.
+fn files_under(path: &Path, out: &mut Vec<std::path::PathBuf>) {
+    let Ok(meta) = std::fs::symlink_metadata(path) else {
+        return;
+    };
+    if meta.is_dir() {
+        if path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| SKIP_DIRS.contains(&n))
+        {
+            return;
+        }
+        let Ok(rd) = std::fs::read_dir(path) else {
+            return;
+        };
+        let mut entries: Vec<_> = rd.flatten().map(|e| e.path()).collect();
+        entries.sort();
+        entries.iter().for_each(|e| files_under(e, out));
+    } else if meta.is_file() && meta.len() <= MAX_FILE {
+        out.push(path.to_owned());
+    }
+}
+
+/// Rewrites TLS curve lists; prints the recipe for everything else.
+fn fix_cmd(args: &[String]) -> ExitCode {
+    let write = args.iter().any(|a| a == "--write");
+    if let Some(f) = args.iter().find(|a| a.starts_with('-') && *a != "--write") {
+        return usage(&format!("unknown option `{f}`"));
+    }
+    let mut paths: Vec<&str> = args
+        .iter()
+        .filter(|a| !a.starts_with('-'))
+        .map(String::as_str)
+        .collect();
+    if paths.is_empty() {
+        paths.push(".");
+    }
+    if let Some(p) = paths.iter().find(|p| !Path::new(p).exists()) {
+        eprintln!("error: `{p}` does not exist. Pass an existing file or directory.");
+        return ExitCode::from(2);
+    }
+    let mut files = Vec::new();
+    paths
+        .iter()
+        .for_each(|p| files_under(Path::new(p), &mut files));
+
+    let (mut changed, mut manual, mut warnings) = (0, Vec::new(), Vec::<String>::new());
+    for path in &files {
+        let Ok(src) = std::fs::read_to_string(path) else {
+            continue;
+        };
+        let edits = fix::edits(path, src.as_bytes());
+        if !edits.is_empty() {
+            let after = fix::apply(&src, &edits);
+            changed += 1;
+            if let Some((gomod, minor)) = fix::go_mod_too_old(path) {
+                warnings.push(format!(
+                    "{}: {} says `go 1.{minor}`, so Go runs with GODEBUG=tlsmlkem=0 and ignores \
+                     X25519MLKEM768. Raise the go directive to 1.24 or later, or add \
+                     `//go:debug tlsmlkem=1` to the main package.",
+                    path.display(),
+                    gomod.display()
+                ));
+            }
+            if write {
+                if let Err(e) = std::fs::write(path, &after) {
+                    eprintln!(
+                        "error: cannot write `{}`: {e}. Check file permissions.",
+                        path.display()
+                    );
+                    return ExitCode::from(3);
+                }
+                eprintln!("fixed {} ({} TLS list(s))", path.display(), edits.len());
+            } else {
+                print!("{}", fix::diff(&path.display().to_string(), &src, &after));
+            }
+        }
+        for f in files::scan(path, src.as_bytes())
+            .into_iter()
+            .chain(source::scan(path, src.as_bytes()))
+        {
+            if f.vulnerable && f.rule().id != "KP003" {
+                let loc = f
+                    .line
+                    .map_or(f.location.clone(), |l| format!("{}:{l}", f.location));
+                manual.push(format!(
+                    "{loc} {} ({}): {}",
+                    f.rule().id,
+                    f.algorithm,
+                    f.rule().fix
+                ));
+            }
+        }
+    }
+    for w in &warnings {
+        eprintln!("warning: {w}");
+    }
+    if !manual.is_empty() {
+        eprintln!(
+            "\nNot rewritten automatically ({}): replacing RSA/ECC changes key and data formats. Follow the recipe for each:",
+            manual.len()
+        );
+        manual.iter().for_each(|m| eprintln!("  {m}"));
+        eprintln!("Recipes: https://bjornaer.github.io/kyberpunk/recipes/");
+    }
+    if changed == 0 {
+        eprintln!("No TLS curve lists to rewrite.");
+    } else if !write {
+        eprintln!(
+            "\n{changed} file(s) can be fixed: apply with `kyberpunk fix --write` or pipe this patch to `git apply`."
+        );
+    }
+    // Like scan: 1 means there is something to do.
+    ExitCode::from(u8::from(changed > 0 && !write))
 }
 
 fn explain(args: &[String]) -> ExitCode {
