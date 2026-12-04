@@ -14,13 +14,13 @@ kyberpunk scan examples/demo
 Output (real, from [`examples/demo`](examples/demo)):
 
 ```
-P1 private-key RSA-2048                 ./certs/server.key
-P1 code        TLS ECDHE (no X25519MLKEM768) ./gateway/main.go:11 (tls.Config CurvePreferences excludes hybrid PQ key exchange)
-P1 code        RSA                      ./orders/crypto.py:10 (call padding.OAEP, call padding.MGF1)
-P2 code        RSA                      ./orders/crypto.py:4 (call rsa.generate_private_key)
-P2 code        EC                       ./orders/crypto.py:15 (call ec.generate_private_key, call ec.SECP256R1)
-P2 code        EC                       ./orders/crypto.py:16 (key method signing_key.sign (heuristic), call ec.ECDSA)
-P3 certificate RSA-2048                 ./certs/server.crt (subject=CN=orders.internal; expires=Dec  1 14:45:54 2036 +00:00; signed with sha256WithRSAEncryption)
+P1 private-key RSA-2048                 examples/demo/certs/server.key
+P1 code        TLS ECDHE (no X25519MLKEM768) examples/demo/gateway/main.go:11 (tls.Config CurvePreferences excludes hybrid PQ key exchange)
+P1 code        RSA                      examples/demo/orders/crypto.py:10 (call padding.OAEP, call padding.MGF1)
+P2 code        RSA                      examples/demo/orders/crypto.py:4 (call rsa.generate_private_key)
+P2 code        EC                       examples/demo/orders/crypto.py:15 (call ec.generate_private_key, call ec.SECP256R1)
+P2 code        EC                       examples/demo/orders/crypto.py:16 (key method signing_key.sign (heuristic), call ec.ECDSA)
+P3 certificate RSA-2048                 examples/demo/certs/server.crt (subject=CN=orders.internal; expires=Dec  1 14:45:54 2036 +00:00; signed with sha256WithRSAEncryption)
 
 7 quantum-vulnerable of 7 crypto assets found (P1 3, P2 3, P3 1)
 ```
