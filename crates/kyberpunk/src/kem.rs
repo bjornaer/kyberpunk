@@ -66,11 +66,30 @@ impl PublicKey {
             return Err(Error);
         }
         let (x, mlkem) = body.split_at(X_LEN);
+        if !ek_modulus_ok(mlkem) {
+            return Err(Error);
+        }
         Ok(Self {
             x: x.try_into().map_err(|_| Error)?,
             mlkem: EncapsulationKey::new(&ML_KEM_768, mlkem)?,
         })
     }
+}
+
+/// FIPS 203 section 7.2 encapsulation-key check: every 12-bit coefficient
+/// of the encoded vector must be below q = 3329. aws-lc-rs 1.19 accepts keys
+/// that fail it (NIST ACVP tcId 136-141, see tests/kat.rs). Public data, so
+/// branching is fine.
+fn ek_modulus_ok(ek: &[u8]) -> bool {
+    const Q: u16 = 3329;
+    ek[..MLKEM_PK_LEN - 32]
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .all(|&[b0, b1, b2]| {
+            let (b0, b1, b2) = (u16::from(b0), u16::from(b1), u16::from(b2));
+            (b0 | (b1 & 0x0f) << 8) < Q && (b1 >> 4 | b2 << 4) < Q
+        })
 }
 
 impl SecretKey {

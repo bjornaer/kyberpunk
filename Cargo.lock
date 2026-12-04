@@ -239,6 +239,7 @@ name = "kyberpunk"
 version = "0.0.1"
 dependencies = [
  "aws-lc-rs",
+ "serde_json",
  "zeroize",
 ]
 
