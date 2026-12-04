@@ -151,7 +151,7 @@ pub extern "system" fn Java_io_github_bjornaer_kyberpunk_Native_sigVerify<'c>(
             let ok = sig::VerifyingKey::from_bytes(&vk)
                 .and_then(|k| sig::verify(&k, &msg, &s))
                 .is_ok();
-            Ok(ok.into())
+            Ok(ok)
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }
