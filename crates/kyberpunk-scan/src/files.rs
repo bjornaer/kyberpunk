@@ -43,24 +43,48 @@ fn pem_blocks(data: &[u8]) -> Vec<(String, Vec<u8>)> {
         let Some(k) = rest.find(&end) else { continue };
         // ponytail: longest base64 run per line (>= 4 chars) drops quotes,
         // `+` concatenation and prefixes; a line holding two runs would break.
-        let b64: String = rest[..k]
+        let b64_lines: Vec<String> = rest[..k]
             .lines()
             .filter(|l| !l.contains(':'))
             .filter_map(|l| {
-                l.split(|c: char| !(c.is_ascii_alphanumeric() || "+/=".contains(c)))
+                let is_b64 = |c: char| c.is_ascii_alphanumeric() || "+/=".contains(c);
+                let t = l.trim();
+                if t.chars().all(|c| is_b64(c) || c == ' ') {
+                    // Plain PEM line; OpenSSL ignores stray spaces inside it.
+                    return Some(t.replace(' ', "")).filter(|r| !r.is_empty());
+                }
+                l.split(|c: char| !is_b64(c))
                     .max_by_key(|r| r.len())
                     .filter(|r| r.len() >= 4)
+                    .map(str::to_owned)
             })
             .collect();
+        let b64 = b64_lines.concat();
         rest = &rest[k + end.len()..];
-        out.push((
-            label,
-            data_encoding::BASE64
-                .decode(b64.as_bytes())
-                .unwrap_or_default(),
-        ));
+        // A real body has long base64 lines; marker strings with code
+        // between them (`PREFIX = "-----BEGIN ..."; ... SUFFIX = "-----END"`) don't.
+        let real = b64_lines.iter().any(|r| r.len() >= 40);
+        if real {
+            out.push((label, lenient_base64(&b64)));
+        }
     }
     out
+}
+
+/// Base64 as OpenSSL reads it: padding optional, stray trailing bits and a
+/// dangling final character ignored. Real repos contain such PEM files.
+fn lenient_base64(s: &str) -> Vec<u8> {
+    static ENC: std::sync::OnceLock<data_encoding::Encoding> = std::sync::OnceLock::new();
+    let enc = ENC.get_or_init(|| {
+        let mut spec = data_encoding::BASE64_NOPAD.specification();
+        spec.check_trailing_bits = false;
+        spec.encoding().expect("valid base64 spec")
+    });
+    let mut s: String = s.chars().filter(|&c| c != '=').collect();
+    if s.len() % 4 == 1 {
+        s.pop();
+    }
+    enc.decode(s.as_bytes()).unwrap_or_default()
 }
 
 pub fn object(location: &str, label: &str, der: &[u8]) -> Option<Finding> {
@@ -87,6 +111,22 @@ pub fn object(location: &str, label: &str, der: &[u8]) -> Option<Finding> {
         );
         return Some(f("certificate", spki(cert.public_key()), detail));
     }
+    // Old or odd certificates x509-parser rejects: find the key algorithm OID.
+    if matches!(
+        label,
+        "CERTIFICATE" | "X509 CERTIFICATE" | "TRUSTED CERTIFICATE"
+    ) && let Ok((_, obj)) = parse_der(der)
+    {
+        let mut w = Walk::default();
+        w.visit(&obj);
+        let found = w.oids.iter().enumerate().find_map(|(i, o)| {
+            let (alg, vulnerable) = classify(o, w.oids.get(i + 1).map(String::as_str), None);
+            (vulnerable && !alg.starts_with("unknown")).then_some((alg, vulnerable))
+        });
+        if let Some(alg) = found {
+            return Some(f("certificate", alg, "not fully parsed".into()));
+        }
+    }
     if (label.is_empty() || label == "PUBLIC KEY")
         && let Ok((_, key)) = SubjectPublicKeyInfo::from_der(der)
     {
@@ -94,23 +134,30 @@ pub fn object(location: &str, label: &str, der: &[u8]) -> Option<Finding> {
     }
     if label == "RSA PUBLIC KEY" {
         let mut w = Walk::default();
-        if let Ok((_, obj)) = parse_der(der) {
-            w.visit(&obj);
-        }
+        w.visit(&parse_der(der).ok()?.1);
         return Some(f(
             "public-key",
             classify(RSA, None, Some(w.max_int_bits)),
             String::new(),
         ));
     }
+    if label == "ENCRYPTED PRIVATE KEY" && !der.is_empty() {
+        // Valid DER (EncryptedPrivateKeyInfo), but the key algorithm is inside
+        // the ciphertext. Assume vulnerable: almost every such key is RSA/EC.
+        let alg = ("encrypted PKCS#8 (algorithm hidden)".into(), true);
+        return Some(f("private-key", alg, "encrypted".into()));
+    }
     if label.contains("PRIVATE KEY") || label.is_empty() {
-        // Encrypted or unparsable body: the label still names the algorithm.
+        // Encrypted or unparsable body: the label still names the algorithm,
+        // but only if the body really was base64 (not marker strings in code).
         let Ok((_, obj)) = parse_der(der) else {
+            if der.is_empty() {
+                return None;
+            }
             let alg = match label {
                 "RSA PRIVATE KEY" => classify(RSA, None, None),
                 "EC PRIVATE KEY" => classify(EC, None, None),
                 "DSA PRIVATE KEY" => classify(DSA, None, None),
-                "ENCRYPTED PRIVATE KEY" => ("encrypted PKCS#8 (algorithm hidden)".into(), true),
                 _ => return None,
             };
             return Some(f("private-key", alg, "body not parsed (encrypted?)".into()));
@@ -123,7 +170,7 @@ pub fn object(location: &str, label: &str, der: &[u8]) -> Option<Finding> {
             "DSA PRIVATE KEY" => classify(DSA, None, None),
             _ => {
                 let alg = w.oids.first()?;
-                let bits = (alg == RSA).then_some(w.max_int_bits);
+                let bits = (alg == RSA || alg == RSA_PSS).then_some(w.max_int_bits);
                 classify(alg, w.oids.get(1).map(String::as_str), bits)
             }
         };
@@ -140,7 +187,14 @@ fn spki(k: &SubjectPublicKeyInfo) -> (String, bool) {
         .as_ref()
         .and_then(|p| p.as_oid().ok())
         .map(|o| o.to_id_string());
-    let bits = (alg == RSA).then(|| k.parsed().map(|p| p.key_size()).unwrap_or(0));
+    // RSA-PSS keys hold a plain RSAPublicKey; x509-parser only parses rsaEncryption.
+    let bits = (alg == RSA || alg == RSA_PSS).then(|| {
+        let mut w = Walk::default();
+        if let Ok((_, o)) = parse_der(&k.subject_public_key.data) {
+            w.visit(&o);
+        }
+        w.max_int_bits
+    });
     classify(&alg, curve.as_deref(), bits)
 }
 
@@ -151,6 +205,7 @@ fn name(oid: &x509_parser::der_parser::oid::Oid) -> String {
 const RSA: &str = "1.2.840.113549.1.1.1";
 const EC: &str = "1.2.840.10045.2.1";
 const DSA: &str = "1.2.840.10040.4.1";
+const RSA_PSS: &str = "1.2.840.113549.1.1.10";
 
 /// Maps an algorithm OID (plus curve / size) to a display name and whether a
 /// quantum computer breaks it.
@@ -167,6 +222,10 @@ fn classify(alg: &str, curve: Option<&str>, bits: Option<usize>) -> (String, boo
         RSA => match bits {
             Some(b) if b > 0 => (format!("RSA-{b}"), true),
             _ => ("RSA".into(), true),
+        },
+        RSA_PSS => match bits {
+            Some(b) if b > 0 => (format!("RSA-PSS-{b}"), true),
+            _ => ("RSA-PSS".into(), true),
         },
         EC => (format!("EC {}", curve_name(curve)), true),
         "1.3.101.112" => ("Ed25519".into(), true),
@@ -272,7 +331,7 @@ mod tests {
 
     #[test]
     fn encrypted_and_legacy_labels() {
-        let enc = "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n\nAAAA\n-----END RSA PRIVATE KEY-----\n";
+        let enc = "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n\nq83vEjRWeJASNFZ4kBI0VniQEjRWeJASNFZ4kBI0VniQEjRWeJASNFZ4kBI0VniQ\n-----END RSA PRIVATE KEY-----\n";
         assert_eq!(scan(Path::new("k"), enc.as_bytes())[0].algorithm, "RSA");
         let dsa = enc.replace("RSA", "DSA");
         assert_eq!(scan(Path::new("k"), dsa.as_bytes())[0].algorithm, "DSA");

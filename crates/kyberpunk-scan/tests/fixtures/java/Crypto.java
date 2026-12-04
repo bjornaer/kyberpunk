@@ -20,5 +20,7 @@ class Crypto {
         KeyPairGenerator pq = KeyPairGenerator.getInstance("ML-KEM-768");
         Signature dsa = Signature.getInstance("ML-DSA-65");
         String doc = "Signature.getInstance(\"SHA256withRSA\")";
+        java.security.KeyFactory kf = java.security.KeyFactory.getInstance(Algs.DSA);
+        Signature dyn = Signature.getInstance(algorithm);
     }
 }

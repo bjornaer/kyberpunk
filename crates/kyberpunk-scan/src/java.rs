@@ -54,6 +54,20 @@ const CLASSES: &[(&str, &str, &str)] = &[
     ("DSAParameterSpec", "DSA", "keygen"),
     ("DHBasicAgreement", "DH", "key exchange"),
     ("DHParameterSpec", "DH", "key exchange"),
+    ("DHPublicKeySpec", "DH", "key exchange"),
+    ("DHPrivateKeySpec", "DH", "key exchange"),
+    ("RSAMultiPrimePrivateCrtKeySpec", "RSA", "key"),
+    ("RSAOtherPrimeInfo", "RSA", "key"),
+    ("ECPoint", "EC", "key"),
+    ("ECParameterSpec", "EC", "curve"),
+    ("EllipticCurve", "EC", "curve"),
+    ("ECFieldFp", "EC", "curve"),
+    ("ECFieldF2m", "EC", "curve"),
+    ("EdECPublicKeySpec", "EdDSA", "key"),
+    ("EdECPrivateKeySpec", "EdDSA", "key"),
+    ("EdECPoint", "EdDSA", "key"),
+    ("DSAPublicKeySpec", "DSA", "key"),
+    ("DSAPrivateKeySpec", "DSA", "key"),
 ];
 
 /// Import prefixes whose classes are RSA/EC/DSA/DH/EdDSA/XDH specific.
@@ -66,10 +80,22 @@ const TYPE_IMPORTS: &[(&str, &str)] = &[
     ("javax.crypto.interfaces.DH", "DH"),
     ("java.security.spec.RSA", "RSA"),
     ("java.security.spec.EC", "EC"),
-    ("org.bouncycastle.crypto.params.RSA", "RSA"),
-    ("org.bouncycastle.crypto.params.EC", "EC"),
-    ("org.bouncycastle.crypto.params.Ed25519", "Ed25519"),
-    ("org.bouncycastle.crypto.params.X25519", "X25519"),
+    ("java.security.spec.DSA", "DSA"),
+    ("java.security.spec.EdEC", "EdDSA"),
+    ("java.security.spec.XEC", "X25519/X448"),
+    ("javax.crypto.spec.DH", "DH"),
+];
+
+/// BouncyCastle classes are algorithm-specific by name prefix.
+const BC_PREFIXES: &[(&str, &str)] = &[
+    ("RSA", "RSA"),
+    ("EC", "EC"),
+    ("Ed25519", "Ed25519"),
+    ("Ed448", "Ed448"),
+    ("X25519", "X25519"),
+    ("X448", "X448"),
+    ("DSA", "DSA"),
+    ("DH", "DH"),
 ];
 
 /// Algorithm named by a JCA transformation / algorithm string, if vulnerable.
@@ -142,22 +168,25 @@ fn walk(n: Node, src: &[u8], path: &Path, out: &mut Vec<Finding>, imports: &mut 
         {
             let object = n.child_by_field_name("object").map_or("", |o| text(o, src));
             let engine = object.rsplit('.').next().unwrap_or(object);
+            // A string literal, or a named constant like `KeyAlgorithm.RSA`.
             let first_arg = n
                 .child_by_field_name("arguments")
                 .and_then(|a| a.named_child(0))
-                .filter(|a| a.kind() == "string_literal");
-            if let (Some((_, verb)), Some(arg)) =
+                .and_then(|a| match a.kind() {
+                    "string_literal" => Some(text(a, src).trim_matches('"')),
+                    "field_access" => text(a, src).rsplit('.').next(),
+                    _ => None,
+                });
+            if let (Some((_, verb)), Some(s)) =
                 (ENGINES.iter().find(|(e, _)| *e == engine), first_arg)
+                && let Some(alg) = jca_alg(s)
             {
-                let s = text(arg, src).trim_matches('"');
-                if let Some(alg) = jca_alg(s) {
-                    out.push(finding(
-                        path,
-                        n,
-                        alg,
-                        format!("{verb}: {engine}.getInstance(\"{s}\")"),
-                    ));
-                }
+                out.push(finding(
+                    path,
+                    n,
+                    alg,
+                    format!("{verb}: {engine}.getInstance(\"{s}\")"),
+                ));
             }
         }
         "object_creation_expression" => {
@@ -173,7 +202,16 @@ fn walk(n: Node, src: &[u8], path: &Path, out: &mut Vec<Finding>, imports: &mut 
                 .trim()
                 .trim_start_matches("static")
                 .trim();
-            if let Some((_, alg)) = TYPE_IMPORTS.iter().find(|(p, _)| name.starts_with(p)) {
+            let class = name.trim_end_matches(';').rsplit('.').next().unwrap_or("");
+            let bc = name
+                .starts_with("org.bouncycastle.")
+                .then(|| BC_PREFIXES.iter().find(|(p, _)| class.starts_with(p)))
+                .flatten();
+            if let Some((_, alg)) = TYPE_IMPORTS
+                .iter()
+                .find(|(p, _)| name.starts_with(p))
+                .or(bc)
+            {
                 imports.push(finding(
                     path,
                     n,

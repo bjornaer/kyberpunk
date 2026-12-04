@@ -163,6 +163,7 @@ fn java() {
         "Crypto.java:15 EC",
         "Crypto.java:16 EC",
         "Crypto.java:17 Ed25519",
+        "Crypto.java:23 DSA",
         "TypesOnly.java:1 RSA",
     ];
     want.sort();
