@@ -90,7 +90,7 @@ The MVP proves the full loop on a narrow slice: a developer scans a Python or Go
 - [x] Library passes NIST ML-KEM and ML-DSA known-answer tests and interoperates with OpenSSL 3.5 for the PQ components. *(4 Dec 2026: `crates/kyberpunk/tests/kat.rs`, `openssl_interop.rs`; our key parser also runs the FIPS 203 encapsulation-key check on load (aws-lc-rs runs it at encapsulation).)* Because our API never takes caller randomness, KATs run against the pinned backend (AWS-LC's own KAT suite, run in our CI), and our composition layer gets its own published test vectors: fixed keys and ciphertexts that must decrypt/verify across releases.
 - [x] Fuzzing of every parser runs in CI with no open crashes. *(4 Dec 2026: `fuzz/`, CI job `fuzz`.)*
 - [ ] An outside developer completes a recipe from the guide unaided in under 60 minutes (3 test users).
-- [ ] Tagged v0.1 release, signed, with SBOM and `SECURITY.md`, clearly labelled pre-audit. *(`SECURITY.md` done; the tag waits for Milestones 2 and 3, see below.)*
+- [x] Tagged v0.1 release, signed, with SBOM and `SECURITY.md`, clearly labelled pre-audit. *(4 Dec 2026: `.github/workflows/release.yml` builds binaries, wheels, Node.js addons, sdist and CycloneDX SBOMs, with Sigstore build-provenance attestations and SHA256SUMS; the git tag itself is not GPG-signed. aws-lc-rs 1.19.0 is still the latest release, so v0.1 ships format v1 labelled experimental and standard-compatible formats move to Milestone 4.)*
 
 **Release timing (decided 4 Dec 2026):** the v0.1 tag is not cut when Milestone 1 closes. It ships after Milestones 2 and 3 are done (Milestones 4 and 5 follow v0.1); the registries hold 0.0.1 name reservations until then.
 

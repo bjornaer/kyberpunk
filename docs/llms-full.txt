@@ -14,10 +14,14 @@ Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastruct
 
 ## Quickstart
 
+Download the scanner for Linux (x86_64, arm64; glibc 2.28+), macOS or Windows from the [latest release](https://github.com/bjornaer/kyberpunk/releases/latest), or build it:
+
 ```
-cargo install --locked --git https://github.com/bjornaer/kyberpunk kyberpunk-scan
+cargo install --locked --git https://github.com/bjornaer/kyberpunk --tag v0.1.0 kyberpunk-scan
 kyberpunk scan examples/demo
 ```
+
+The library: `cargo add kyberpunk`, `pip install kyberpunk`, `npm install kyberpunk`.
 
 Output (real, from [`examples/demo`](examples/demo)):
 
@@ -37,7 +41,7 @@ P3 certificate RSA-2048                 examples/demo/certs/server.crt (subject=
 
 (Rendered from real CLI output by `scripts/demo-gif.py`.)
 
-Until v0.1 there are no release binaries; `cargo install` builds from source and needs Rust 1.88 or later.
+Every release file has a signed build-provenance attestation (`gh attestation verify FILE --repo bjornaer/kyberpunk`), and the release includes SHA256SUMS and CycloneDX SBOMs. `cargo install` needs Rust 1.88 or later.
 
 ## What it does
 
@@ -98,7 +102,7 @@ signature = sig.sign(sk, body)
 sig.verify(vk, body, signature)          # raises KyberpunkError if invalid
 ```
 
-Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`docs/recipes`](docs/recipes/index.md) and the [migration guide](docs/migration-guide.md). The Python package is built from source for now (`cd python && maturin develop`); the `kyberpunk` package on PyPI is a 0.0.1 name placeholder without cryptography.
+Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`docs/recipes`](docs/recipes/index.md) and the [migration guide](docs/migration-guide.md). `pip install kyberpunk` installs prebuilt wheels for Linux (glibc 2.28+), macOS and Windows, Python 3.9 or later.
 
 ## Use it with your AI coding agent
 
@@ -113,8 +117,8 @@ Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`
 | --- | --- | --- |
 | Scanner | Python, Go, Java, JS/TS, C/C++, Rust; PEM/DER/OpenSSH keys and certificates; TLS endpoints; text, JSON, SARIF, CBOM | More languages (C#, Kotlin, Swift, PHP, Ruby); infrastructure config (nginx, OpenSSH, Kubernetes) |
 | Judge | P1/P2/P3 priority, rule IDs, `explain`, policy deadlines (NIST IR 8547, OMB M-26-15, BSI, CNSA 2.0, custom YAML), risk scores by data lifetime and exposure, size-impact warnings, organisation status report | CNSA 2.0 parameter sets (ML-KEM-1024, ML-DSA-87) |
-| Library | Rust, Python, Go, Node.js, Java (JCA) and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC; `kyberpunk fix` for TLS group lists | Rewrites of encryption and signature code; standard-compatible formats (X-Wing, LAMPS composite); packages on registries at v0.1 |
-| CI | GitHub Action and GitLab template with SARIF and baseline | Release binaries, Marketplace listing |
+| Library | Rust (crates.io), Python (PyPI), Node.js (npm), Go, Java (JCA) and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC; `kyberpunk fix` for TLS group lists | Rewrites of encryption and signature code; standard-compatible formats (X-Wing, LAMPS composite) |
+| CI | GitHub Action (uses the signed release binary when pinned to a release) and GitLab template with SARIF and baseline | Marketplace listing |
 | Assurance | NIST known-answer tests, OpenSSL interop, fuzzing in CI | External audit, OSS-Fuzz, timing-leak checks, FIPS mode |
 
 Milestones and exit criteria: [`docs/SPEC.md`](docs/SPEC.md). Nothing here is audited or production-ready yet.
@@ -423,7 +427,7 @@ assert kem.open(sk, ct, aad=b"orders-v1") == secret
 
 Both files run in CI: [`rsa_oaep_before.py`](https://github.com/bjornaer/kyberpunk/blob/main/examples/python/rsa_oaep_before.py), [`rsa_oaep_after.py`](https://github.com/bjornaer/kyberpunk/blob/main/examples/python/rsa_oaep_after.py).
 
-Install the library from source for now: `git clone https://github.com/bjornaer/kyberpunk && cd kyberpunk/python && pip install maturin && maturin develop` (the PyPI package is a placeholder until v0.1).
+Install the library: `pip install kyberpunk` (prebuilt wheels for Linux, macOS and Windows, Python 3.9 or later).
 
 ## Expected result
 
@@ -448,7 +452,7 @@ Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/recipes/r
 
 Your Go service uses `crypto/rsa`, `crypto/ecdsa` or `crypto/ecdh`, or configures TLS. Go's standard library already speaks hybrid post-quantum TLS; for application-level encryption and signatures, Kyberpunk's `kem` and `sig` packages replace RSA and ECDSA.
 
-Kyberpunk's Go packages (`kem`, `sig`) are built on its C ABI and need a clone of the repository to build until v0.1 ([bindings/go](https://github.com/bjornaer/kyberpunk/tree/main/bindings/go)).
+Kyberpunk's Go packages (`kem`, `sig`) are built on its C ABI and need a clone of the repository to build (prebuilt libraries are planned) ([bindings/go](https://github.com/bjornaer/kyberpunk/tree/main/bindings/go)).
 
 ## Find it
 
@@ -1105,9 +1109,10 @@ Inputs: `path` (default `.`), `baseline` (default none), `fail-on`
 `sarif`. Results appear in the repository's Security tab under code scanning,
 and as text in the job summary.
 
-Until v0.1 there are no release binaries, so the action builds the scanner
-with `cargo` on first use (cached afterwards). The runner needs Rust, which
-GitHub-hosted runners have.
+Pinned to a release tag (`@v0.1.0`) or that tag's commit SHA, the action
+downloads the release binary and checks it against the release's SHA256SUMS.
+Pinned anywhere else (a branch, another commit), it builds the scanner with
+`cargo` on first use (cached afterwards); GitHub-hosted runners have Rust.
 
 ## GitLab CI
 
@@ -1433,7 +1438,7 @@ The MVP proves the full loop on a narrow slice: a developer scans a Python or Go
 - [x] Library passes NIST ML-KEM and ML-DSA known-answer tests and interoperates with OpenSSL 3.5 for the PQ components. *(4 Dec 2026: `crates/kyberpunk/tests/kat.rs`, `openssl_interop.rs`; our key parser also runs the FIPS 203 encapsulation-key check on load (aws-lc-rs runs it at encapsulation).)* Because our API never takes caller randomness, KATs run against the pinned backend (AWS-LC's own KAT suite, run in our CI), and our composition layer gets its own published test vectors: fixed keys and ciphertexts that must decrypt/verify across releases.
 - [x] Fuzzing of every parser runs in CI with no open crashes. *(4 Dec 2026: `fuzz/`, CI job `fuzz`.)*
 - [ ] An outside developer completes a recipe from the guide unaided in under 60 minutes (3 test users).
-- [ ] Tagged v0.1 release, signed, with SBOM and `SECURITY.md`, clearly labelled pre-audit. *(`SECURITY.md` done; the tag waits for Milestones 2 and 3, see below.)*
+- [x] Tagged v0.1 release, signed, with SBOM and `SECURITY.md`, clearly labelled pre-audit. *(4 Dec 2026: `.github/workflows/release.yml` builds binaries, wheels, Node.js addons, sdist and CycloneDX SBOMs, with Sigstore build-provenance attestations and SHA256SUMS; the git tag itself is not GPG-signed. aws-lc-rs 1.19.0 is still the latest release, so v0.1 ships format v1 labelled experimental and standard-compatible formats move to Milestone 4.)*
 
 **Release timing (decided 4 Dec 2026):** the v0.1 tag is not cut when Milestone 1 closes. It ships after Milestones 2 and 3 are done (Milestones 4 and 5 follow v0.1); the registries hold 0.0.1 name reservations until then.
 

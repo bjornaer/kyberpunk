@@ -2,7 +2,7 @@
 
 Your Go service uses `crypto/rsa`, `crypto/ecdsa` or `crypto/ecdh`, or configures TLS. Go's standard library already speaks hybrid post-quantum TLS; for application-level encryption and signatures, Kyberpunk's `kem` and `sig` packages replace RSA and ECDSA.
 
-Kyberpunk's Go packages (`kem`, `sig`) are built on its C ABI and need a clone of the repository to build until v0.1 ([bindings/go](https://github.com/bjornaer/kyberpunk/tree/main/bindings/go)).
+Kyberpunk's Go packages (`kem`, `sig`) are built on its C ABI and need a clone of the repository to build (prebuilt libraries are planned) ([bindings/go](https://github.com/bjornaer/kyberpunk/tree/main/bindings/go)).
 
 ## Find it
 

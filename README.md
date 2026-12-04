@@ -6,10 +6,14 @@ Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastruct
 
 ## Quickstart
 
+Download the scanner for Linux (x86_64, arm64; glibc 2.28+), macOS or Windows from the [latest release](https://github.com/bjornaer/kyberpunk/releases/latest), or build it:
+
 ```
-cargo install --locked --git https://github.com/bjornaer/kyberpunk kyberpunk-scan
+cargo install --locked --git https://github.com/bjornaer/kyberpunk --tag v0.1.0 kyberpunk-scan
 kyberpunk scan examples/demo
 ```
+
+The library: `cargo add kyberpunk`, `pip install kyberpunk`, `npm install kyberpunk`.
 
 Output (real, from [`examples/demo`](examples/demo)):
 
@@ -29,7 +33,7 @@ P3 certificate RSA-2048                 examples/demo/certs/server.crt (subject=
 
 (Rendered from real CLI output by `scripts/demo-gif.py`.)
 
-Until v0.1 there are no release binaries; `cargo install` builds from source and needs Rust 1.88 or later.
+Every release file has a signed build-provenance attestation (`gh attestation verify FILE --repo bjornaer/kyberpunk`), and the release includes SHA256SUMS and CycloneDX SBOMs. `cargo install` needs Rust 1.88 or later.
 
 ## What it does
 
@@ -90,7 +94,7 @@ signature = sig.sign(sk, body)
 sig.verify(vk, body, signature)          # raises KyberpunkError if invalid
 ```
 
-Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`docs/recipes`](docs/recipes/index.md) and the [migration guide](docs/migration-guide.md). The Python package is built from source for now (`cd python && maturin develop`); the `kyberpunk` package on PyPI is a 0.0.1 name placeholder without cryptography.
+Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`docs/recipes`](docs/recipes/index.md) and the [migration guide](docs/migration-guide.md). `pip install kyberpunk` installs prebuilt wheels for Linux (glibc 2.28+), macOS and Windows, Python 3.9 or later.
 
 ## Use it with your AI coding agent
 
@@ -105,8 +109,8 @@ Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`
 | --- | --- | --- |
 | Scanner | Python, Go, Java, JS/TS, C/C++, Rust; PEM/DER/OpenSSH keys and certificates; TLS endpoints; text, JSON, SARIF, CBOM | More languages (C#, Kotlin, Swift, PHP, Ruby); infrastructure config (nginx, OpenSSH, Kubernetes) |
 | Judge | P1/P2/P3 priority, rule IDs, `explain`, policy deadlines (NIST IR 8547, OMB M-26-15, BSI, CNSA 2.0, custom YAML), risk scores by data lifetime and exposure, size-impact warnings, organisation status report | CNSA 2.0 parameter sets (ML-KEM-1024, ML-DSA-87) |
-| Library | Rust, Python, Go, Node.js, Java (JCA) and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC; `kyberpunk fix` for TLS group lists | Rewrites of encryption and signature code; standard-compatible formats (X-Wing, LAMPS composite); packages on registries at v0.1 |
-| CI | GitHub Action and GitLab template with SARIF and baseline | Release binaries, Marketplace listing |
+| Library | Rust (crates.io), Python (PyPI), Node.js (npm), Go, Java (JCA) and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC; `kyberpunk fix` for TLS group lists | Rewrites of encryption and signature code; standard-compatible formats (X-Wing, LAMPS composite) |
+| CI | GitHub Action (uses the signed release binary when pinned to a release) and GitLab template with SARIF and baseline | Marketplace listing |
 | Assurance | NIST known-answer tests, OpenSSL interop, fuzzing in CI | External audit, OSS-Fuzz, timing-leak checks, FIPS mode |
 
 Milestones and exit criteria: [`docs/SPEC.md`](docs/SPEC.md). Nothing here is audited or production-ready yet.
