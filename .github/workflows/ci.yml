@@ -83,6 +83,12 @@ jobs:
       - run: python3 corpus/run.py
       - name: RESULTS.md must be committed with the change that moved it
         run: git diff --exit-code corpus/RESULTS.md
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26"
+          cache: false
+      - name: Codemods on real repositories (build, vet, test before and after kyberpunk fix)
+        run: python3 corpus/codemods/run.py && git diff --exit-code corpus/codemods/RESULTS.md
 
   interop:
     # Debian 13 ships OpenSSL 3.5 (ML-KEM, ML-DSA). Runs on Linux in the

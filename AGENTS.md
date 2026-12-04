@@ -23,6 +23,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 python3 corpus/run.py                      # rewrites corpus/RESULTS.md; commit it with the change that moved it
+python3 corpus/codemods/run.py             # kyberpunk fix on pinned Go repos; rewrites corpus/codemods/RESULTS.md
 scripts/build-llms-txt                     # regenerates docs/llms*.txt and skill references
 (cd python && maturin develop) && python -m unittest discover -s python/tests
 KYBERPUNK_BIN=target/debug/kyberpunk python3 -m unittest mcp/test_kyberpunk_mcp.py
