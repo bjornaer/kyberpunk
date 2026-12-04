@@ -70,3 +70,24 @@ jobs:
       - run: cargo test -p kyberpunk --locked --test openssl_interop
         env:
           KYBERPUNK_REQUIRE_OPENSSL: "1"
+
+  fuzz:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install nightly --profile minimal --no-self-update
+      - run: cargo +nightly install cargo-fuzz@0.13.2 --locked
+      - name: Fuzz every parser for 60 s each
+        working-directory: fuzz
+        run: |
+          for t in kem sig scan_files scan_source; do
+            mkdir -p "corpus/$t" && cp seeds/$t/* "corpus/$t/"
+            cargo +nightly fuzz run "$t" "corpus/$t" -- -max_total_time=60
+          done
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts/
