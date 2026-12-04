@@ -35,7 +35,12 @@ pub struct Policy {
     pub overrides: Vec<Override>,
 }
 
-pub const BUILT_IN: &[&str] = &["nist-ir-8547", "nist-ir-8547-federal", "bsi-tr-02102-1"];
+pub const BUILT_IN: &[&str] = &[
+    "nist-ir-8547",
+    "nist-ir-8547-federal",
+    "bsi-tr-02102-1",
+    "cnsa-2.0",
+];
 
 fn d(migrate_by: &str, disallowed_after: Option<&str>) -> Deadline {
     Deadline {
@@ -77,6 +82,17 @@ impl Policy {
                 key_establishment: d("2031-12-31", None),
                 signature: d("2035-12-31", None),
                 overrides: vec![Override { algorithm: "DSA".into(), deadline: d("2029-12-31", None) }],
+            }),
+            // NSA CNSA 2.0 FAQ v2.2 (October 2026), "Timeframe", citing CNSSP 15:
+            // "By December 31, 2030, all NSS equipment and services that cannot
+            // support CNSA 2.0 must be phased out" (and encryption QR by default);
+            // "By December 31, 2031, CNSA 2.0 algorithms are mandated for use".
+            "cnsa-2.0" => Ok(Policy {
+                name: "CNSA 2.0".into(),
+                source: "NSA CNSA 2.0 and Quantum Computing FAQ, version 2.2 (October 2026), Timeframe, citing CNSSP 15".into(),
+                key_establishment: d("2030-12-31", Some("2031-12-31")),
+                signature: d("2031-12-31", Some("2031-12-31")),
+                overrides: Vec::new(),
             }),
             path => {
                 let text = std::fs::read_to_string(path).map_err(|e| {
@@ -164,6 +180,9 @@ mod tests {
         assert_eq!(bsi.deadline(&sig).unwrap().migrate_by, "2035-12-31");
         assert_eq!(bsi.deadline(&dsa).unwrap().migrate_by, "2029-12-31");
         assert_eq!(bsi.deadline(&key).unwrap().migrate_by, "2031-12-31");
+        let cnsa = Policy::load("cnsa-2.0").unwrap();
+        assert_eq!(cnsa.deadline(&ke).unwrap().migrate_by, "2030-12-31");
+        assert_eq!(cnsa.deadline(&sig).unwrap().migrate_by, "2031-12-31");
         let fed = Policy::load("nist-ir-8547-federal").unwrap();
         assert_eq!(fed.deadline(&sig).unwrap().migrate_by, "2031-12-31");
         let mut ok = finding("code", "ECDSA", "sign: x");
