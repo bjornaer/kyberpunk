@@ -1,0 +1,15 @@
+[package]
+name = "kyberpunk-ffi"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "C ABI for the kyberpunk library (pre-audit)."
+
+[dependencies]
+kyberpunk = { version = "0.0.1", path = "../kyberpunk" }
+zeroize = "1.9.2"
+
+[lib]
+name = "kyberpunk_ffi"
+crate-type = ["staticlib", "cdylib", "rlib"]
