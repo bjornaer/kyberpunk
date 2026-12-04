@@ -15,6 +15,8 @@ the hosts you name.
 
 `--config` reads data lifetime and exposure per path for [risk scores](../risk.md); without it, `./kyberpunk.yaml` is used if present.
 
+`fix [--write] [PATH]...` puts X25519MLKEM768 first in literal TLS group lists ([fix](../fix.md)). Without `--write` it prints a unified diff on stdout (pipe it to `git apply`) and exits 1 if there is something to fix; with `--write` it edits the files and exits 0. Findings it does not rewrite are listed on stderr with their recipe.
+
 `report` combines `scan --json` files into one [status report](../report.md); it exits 0 unless a file is unusable (2).
 
 ## Exit codes

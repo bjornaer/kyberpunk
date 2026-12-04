@@ -108,7 +108,9 @@ Each finding also says how much the replacement grows, a 3.4 KB signature instea
 
 For the person who has to answer the auditor, `kyberpunk report` combines the scans of every repository into one status report: what is left, by deadline and algorithm, the most urgent items, and what was fixed since last time.
 
-Next up: code rewrites for the common patterns. After that, an external audit before v1.0, then infrastructure (web servers, Kubernetes, cloud KMS and HSMs, private CAs). See the [roadmap](https://github.com/bjornaer/kyberpunk/blob/main/docs/SPEC.md#milestones-2-to-5).
+For TLS settings, `kyberpunk fix` does the edit itself: it puts X25519MLKEM768 first in Go, Node.js, C and Rust curve lists and keeps the old ones as fallback. It was tested on five public Go projects, building and running their tests before and after. Encryption and signature code it leaves to you, with the recipe, because those changes alter data formats.
+
+Next up: an external audit before v1.0, then infrastructure (web servers, Kubernetes, cloud KMS and HSMs, private CAs). See the [roadmap](https://github.com/bjornaer/kyberpunk/blob/main/docs/SPEC.md#milestones-2-to-5).
 
 It also works with AI coding agents. Kyberpunk ships an [Agent Skill](https://github.com/bjornaer/kyberpunk/blob/main/skills/migrate-to-post-quantum/SKILL.md) and an [MCP server](https://github.com/bjornaer/kyberpunk/blob/main/mcp/README.md), so you can ask your agent to "find and replace RSA in this repo" and it will run the scanner and walk through the fixes using the migration recipes.
 

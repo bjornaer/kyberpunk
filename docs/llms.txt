@@ -28,6 +28,7 @@ Pre-audit. Primitives come from AWS-LC via aws-lc-rs; Kyberpunk only composes th
 - [risk](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/risk.md): Risk scores from data lifetime and exposure (kyberpunk.yaml)
 - [size-impact](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/size-impact.md): How much keys, ciphertexts, signatures and TLS handshakes grow, and which limits that hits
 - [report](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/report.md): Organisation status report from many scans, with progress since last time
+- [fix](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/fix.md): kyberpunk fix: automatic rewrite of TLS key-exchange lists, and what it does not rewrite
 - [json-output](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/reference/json-output.md): JSON output schema (kyberpunk.scan/1, kyberpunk.explain/1)
 - [ci](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/ci.md): GitHub Action and GitLab template, baselines
 - [FORMAT](https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/FORMAT.md): Wire formats and the hybrid constructions
