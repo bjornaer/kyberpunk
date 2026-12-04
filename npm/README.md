@@ -1,9 +1,25 @@
 # kyberpunk
 
-PRE-AUDIT, EARLY DEVELOPMENT. This release contains no cryptography yet.
+PRE-AUDIT. Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
 
-Node bindings for the Rust `kyberpunk` library are planned (hybrid post-quantum
-`seal`/`open` and `sign`/`verify` built on AWS-LC). Until then this package only
-reserves the name.
+This package is the Node.js library: `kem` (hybrid X25519 + ML-KEM-768 encryption, replaces `crypto.publicEncrypt` and ECDH) and `sig` (ML-DSA-65 + Ed25519 signatures, replaces RSA/ECDSA/Ed25519 `crypto.sign`). All primitives come from AWS-LC. The scanner is a separate binary: https://github.com/bjornaer/kyberpunk#quickstart
 
-Source and status: https://github.com/bjornaer/kyberpunk
+```
+npm install kyberpunk
+```
+
+```js
+const { kem, sig } = require('kyberpunk');
+
+const { publicKey, secretKey } = kem.generateKeypair();
+const ct = kem.seal(publicKey, Buffer.from('card 4111'), { aad: Buffer.from('orders-v1') });
+const pt = kem.open(secretKey, ct, { aad: Buffer.from('orders-v1') }); // throws if altered
+
+const { verifyingKey, signingKey } = sig.generateKeypair();
+const s = sig.sign(signingKey, body);
+sig.verify(verifyingKey, body, s); // throws if invalid
+```
+
+Keys are classes (`kem.PublicKey`, `kem.SecretKey`, `sig.VerifyingKey`, `sig.SigningKey`) with `toBytes()` / `fromBytes()`. TypeScript types included.
+
+Prebuilt for linux-x64 and linux-arm64 (glibc 2.28 or later), darwin-x64, darwin-arm64 and win32-x64, Node.js 20 or later. Formats: https://github.com/bjornaer/kyberpunk/blob/main/docs/FORMAT.md. Licence: Apache-2.0.

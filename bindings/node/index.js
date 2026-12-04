@@ -1,7 +1,24 @@
 'use strict';
 // Kyberpunk for Node.js. PRE-AUDIT. Hybrid X25519 + ML-KEM-768 encryption
 // (kem) and ML-DSA-65 + Ed25519 signatures (sig); primitives from AWS-LC.
-const native = require('./kyberpunk.node');
+// Published package: prebuilt addon per platform. Repository checkout: ./kyberpunk.node from build.js.
+const native = (() => {
+  try {
+    return require(`./prebuilds/${process.platform}-${process.arch}/kyberpunk.node`);
+  } catch (e) {
+    if (e.code !== 'MODULE_NOT_FOUND') throw e;
+  }
+  try {
+    return require('./kyberpunk.node');
+  } catch (e) {
+    if (e.code !== 'MODULE_NOT_FOUND') throw e;
+    throw new Error(
+      `kyberpunk: no prebuilt binary for ${process.platform}-${process.arch}. ` +
+        'Supported: linux-x64, linux-arm64 (glibc 2.28+), darwin-x64, darwin-arm64, win32-x64. ' +
+        'Build from source: https://github.com/bjornaer/kyberpunk/tree/main/bindings/node',
+    );
+  }
+})();
 
 const bytes = (x, what) => {
   if (Buffer.isBuffer(x)) return x;
