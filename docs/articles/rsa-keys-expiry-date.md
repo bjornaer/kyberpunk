@@ -5,9 +5,9 @@ author: Max Schulkin
 ---
 
 <!--
-DRAFT, to be published at the v0.1 release. Every statement below matches the
-code on main as of 4 December 2026; re-check "What works today" against the
-release notes before publishing.
+Ready to publish. Every statement below matches the v0.1.0 release
+(4 December 2026). Re-check against the release notes if it is published
+after a later release.
 -->
 
 # Your RSA keys have an expiry date. Here is how to find them.
@@ -58,6 +58,9 @@ P2 code        EC                       examples/demo/orders/crypto.py:16 (key m
 P3 certificate RSA-2048                 examples/demo/certs/server.crt (subject=CN=orders.internal; expires=Dec  1 14:45:54 2036 +00:00; signed with sha256WithRSAEncryption)
 
 7 quantum-vulnerable of 7 crypto assets found (P1 3, P2 3, P3 1)
+P1 key exchange, encryption, private keys (harvest now, decrypt later); P2 signatures and other code; P3 certificates and public keys
+Deadlines (NIST IR 8547): migrate 7 by 2030-12-31
+Why and how to fix: kyberpunk explain KP001 (rule IDs in --format json)
 ```
 
 That is real output from a small demo service in the repository ([`examples/demo`](https://github.com/bjornaer/kyberpunk/tree/main/examples/demo)): RSA-OAEP and ECDSA in Python, a Go TLS config that turns off hybrid key exchange, and an RSA key and certificate.
@@ -90,7 +93,7 @@ ct = kem.seal(pk, secret, aad=b"orders-v1")
 pt = kem.open(sk, ct, aad=b"orders-v1")
 ```
 
-No padding modes, no key sizes, no nonces to manage. The ciphertext carries an algorithm identifier and a version, so the next migration is a configuration change, not a data rewrite.
+No padding modes, no key sizes, no nonces to manage. Every key, ciphertext and signature starts with a format version and an algorithm identifier, so a future format can be added while existing data stays readable.
 
 ## What I deliberately did not do
 
@@ -102,7 +105,7 @@ It is not audited yet. Use the scanner freely; treat the library as pre-producti
 
 ## What works today, and what is next
 
-The scanner reads Python, Go, Java, JavaScript/TypeScript, C/C++ and Rust code, PEM, DER and OpenSSH keys and certificates, and live TLS endpoints. It writes text, JSON, SARIF for code scanning, and a CycloneDX CBOM. A GitHub Action and a GitLab template fail a build when new RSA sneaks in, and a baseline keeps existing findings from blocking every build. The library ships for Rust, Python, Go, Node.js and Java (a JCA provider), plus a C interface, and is checked against NIST's known-answer tests, against OpenSSL for interoperability, and by fuzzing in CI. How well the scanner finds things is measured, not claimed: recall and precision per language on 40 real open-source repositories are published in the repository ([corpus results](https://github.com/bjornaer/kyberpunk/blob/main/corpus/RESULTS.md)).
+The scanner reads Python, Go, Java, JavaScript/TypeScript, C/C++ and Rust code, PEM, DER and OpenSSH keys and certificates, and live TLS endpoints. It writes text, JSON, SARIF for code scanning, and a CycloneDX CBOM. A GitHub Action fails a build when new RSA sneaks in, and a baseline keeps existing findings from blocking every build; a GitLab template does the same, though it has not been run on GitLab itself yet. The library is on crates.io, PyPI and npm for Rust, Python and Node.js, and Go, Java (a JCA provider) and C build from the repository. It is checked against NIST's known-answer tests, against OpenSSL for interoperability, and by fuzzing in CI. How well the scanner finds things is measured, not claimed: recall and precision per language on 40 real open-source repositories are published in the repository ([corpus results](https://github.com/bjornaer/kyberpunk/blob/main/corpus/RESULTS.md)).
 
 Each finding also says how much the replacement grows, a 3.4 KB signature instead of 256 bytes, say, and which limits that can hit: header sizes, database columns, a ClientHello that no longer fits one packet.
 
@@ -110,9 +113,13 @@ For the person who has to answer the auditor, `kyberpunk report` combines the sc
 
 For TLS settings, `kyberpunk fix` does the edit itself: it puts X25519MLKEM768 first in Go, Node.js, C and Rust curve lists and keeps the old ones as fallback. It was tested on five public Go projects, building and running their tests before and after. Encryption and signature code it leaves to you, with the recipe, because those changes alter data formats.
 
-Next up: an external audit before v1.0, then infrastructure (web servers, Kubernetes, cloud KMS and HSMs, private CAs). See the [roadmap](https://github.com/bjornaer/kyberpunk/blob/main/docs/SPEC.md#milestones-2-to-5).
+Next up: ML-KEM-1024 and ML-DSA-87, which the NSA's CNSA 2.0 requires for national security systems, then an external audit before v1.0, then infrastructure (web servers, Kubernetes, cloud KMS and HSMs, private CAs). See the [roadmap](https://github.com/bjornaer/kyberpunk/blob/main/docs/SPEC.md#milestones-2-to-5).
 
 It also works with AI coding agents. Kyberpunk ships an [Agent Skill](https://github.com/bjornaer/kyberpunk/blob/main/skills/migrate-to-post-quantum/SKILL.md) and an [MCP server](https://github.com/bjornaer/kyberpunk/blob/main/mcp/README.md), so you can ask your agent to "find and replace RSA in this repo" and it will run the scanner and walk through the fixes using the migration recipes.
+
+## Try it
+
+Version 0.1.0 is out. Download the scanner for Linux, macOS or Windows from the [release page](https://github.com/bjornaer/kyberpunk/releases/tag/v0.1.0), and get the library with `pip install kyberpunk`, `npm install kyberpunk` or `cargo add kyberpunk`. Every release file has a signed build-provenance attestation, so `gh attestation verify` can tell you it was built from this repository.
 
 ## How you can help
 
