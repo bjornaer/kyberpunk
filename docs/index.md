@@ -14,3 +14,4 @@ Pre-audit. Source: [github.com/bjornaer/kyberpunk](https://github.com/bjornaer/k
 - [CLI reference](reference/cli.html): options, exit codes, rules
 - [JSON output](reference/json-output.html)
 - [CI integration](ci.html): GitHub Action and GitLab template
+- [Policy profiles](policies.html): deadlines per finding (NIST IR 8547, BSI, custom)
