@@ -148,5 +148,35 @@
   "url": "https://github.com/google/gson",
   "commit": "ed271aa1fd9948f24e0b68f0db2cf9ed7fa52400",
   "lang": "java"
+ },
+ {
+  "name": "jose",
+  "url": "https://github.com/panva/jose",
+  "commit": "2e6cbfb3559ff5c791d6d6de794c860908c48283",
+  "lang": "js"
+ },
+ {
+  "name": "node-jws",
+  "url": "https://github.com/auth0/node-jws",
+  "commit": "44e90947915a238c5bca6bf66d5d7d36edb656a6",
+  "lang": "js"
+ },
+ {
+  "name": "simplewebauthn",
+  "url": "https://github.com/MasterKale/SimpleWebAuthn",
+  "commit": "01d1a640d5ded4fced0b45a9d806fd0ff44ad244",
+  "lang": "js"
+ },
+ {
+  "name": "ssh2",
+  "url": "https://github.com/mscdex/ssh2",
+  "commit": "320c624f2d998bf689d56dfa430d7f47e9b95540",
+  "lang": "js"
+ },
+ {
+  "name": "express",
+  "url": "https://github.com/expressjs/express",
+  "commit": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+  "lang": "js"
  }
 ]

@@ -1,0 +1,19 @@
+# key/cert material: every file with a complete PEM block whose body contains base64
+example/fido-conformance.ts
+packages/server/src/helpers/convertPEMToBytes.test.ts
+packages/server/src/helpers/tests/index.ts
+packages/server/src/metadata/verifyJWT.test.ts
+packages/server/src/registration/verifications/verifyAttestationAndroidKey.test.ts
+packages/server/src/registration/verifications/verifyAttestationAndroidSafetyNet.test.ts
+packages/server/src/services/defaultRootCerts/android-key.ts
+packages/server/src/services/defaultRootCerts/android-safetynet.ts
+packages/server/src/services/defaultRootCerts/apple.ts
+packages/server/src/services/defaultRootCerts/mds.ts
+
+# code: scanner v0.1 findings, each reviewed by hand (rules in corpus/README.md, JavaScript)
+packages/server/src/helpers/iso/isoCrypto/verifyEC2.ts:70
+packages/server/src/helpers/iso/isoCrypto/verifyEC2.ts:83
+packages/server/src/helpers/tests/x509Utils.ts:10
+packages/server/src/helpers/tests/x509Utils.ts:9
+packages/server/src/services/metadataService.test.ts:791
+packages/server/src/services/metadataService.test.ts:792

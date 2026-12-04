@@ -1,0 +1,34 @@
+# key/cert material: every file with a complete PEM block whose body contains base64
+docs/jwt/sign/classes/SignJWT.md
+docs/jwt/verify/functions/jwtVerify.md
+docs/key/import/functions/importPKCS8.md
+docs/key/import/functions/importSPKI.md
+docs/key/import/functions/importX509.md
+src/jwt/sign.ts
+src/jwt/verify.ts
+src/key/import.ts
+tap/fixtures.ts
+test/jwk/issue-459.test.ts
+
+# code: scanner v0.1 findings, each reviewed by hand (rules in corpus/README.md, JavaScript)
+src/lib/jwe_algorithms.ts:68
+src/lib/jwe_algorithms.ts:79
+src/lib/jwe_algorithms.ts:82
+src/lib/jwe_algorithms.ts:87
+src/lib/jws_algorithms.ts:44
+src/lib/jws_algorithms.ts:45
+src/lib/jws_algorithms.ts:52
+src/lib/key_management.ts:191
+src/lib/key_management.ts:317
+src/lib/key_management.ts:444
+test/jwe/compact.encrypt.test.ts:14
+test/jwe/compact.encrypt.test.ts:187
+test/jwe/compact.encrypt.test.ts:198
+test/jwe/flattened.decrypt.test.ts:684
+test/jwe/flattened.encrypt.test.ts:509
+test/jwe/flattened.encrypt.test.ts:510
+test/jwe/flattened.encrypt.test.ts:550
+test/jwe/integrated_encryption.test.ts:47
+test/jwe/zip.test.ts:183
+test/jwe/zip.test.ts:193
+test/jwk/key_input.test.ts:362
