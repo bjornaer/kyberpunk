@@ -77,9 +77,10 @@ impl PublicKey {
 }
 
 /// FIPS 203 section 7.2 encapsulation-key check: every 12-bit coefficient
-/// of the encoded vector must be below q = 3329. aws-lc-rs 1.19 accepts keys
-/// that fail it (NIST ACVP tcId 136-141, see tests/kat.rs). Public data, so
-/// branching is fine.
+/// of the encoded vector must be below q = 3329. aws-lc-rs 1.19 runs this
+/// check in `encapsulate`, not on import; we run it on import too so a bad key
+/// fails when it is loaded, not on first use (NIST ACVP tcId 136-141, see
+/// tests/kat.rs). Public data, so branching is fine.
 fn ek_modulus_ok(ek: &[u8]) -> bool {
     const Q: u16 = 3329;
     ek[..MLKEM_PK_LEN - 32]
