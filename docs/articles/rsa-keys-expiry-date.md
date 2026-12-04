@@ -1,0 +1,124 @@
+---
+title: "Your RSA keys have an expiry date. Here is how to find them."
+description: "NIST has set 2030 as the end of the road for RSA and elliptic curves. I built a free, open-source tool that finds them in your code and replaces them with post-quantum cryptography."
+author: Max Schulkin
+---
+
+<!--
+DRAFT. Published at the v0.1 release (after Milestones 2 and 3). Every claim
+must match the code at that point. Open items are marked "TODO before publish".
+-->
+
+# Your RSA keys have an expiry date. Here is how to find them.
+
+*NIST has set 2030 as the end of the road for RSA and elliptic curves. I built a free, open-source tool that finds them in your code and replaces them with post-quantum cryptography.*
+
+On 27 October 2026, NIST published the final version of IR 8547, its plan for retiring the public-key cryptography the internet runs on. Every quantum-vulnerable algorithm it approves today, RSA, ECDSA, ECDH and EdDSA included, is deprecated after 2030 and disallowed after 2035 ([NIST IR 8547](https://doi.org/10.6028/NIST.IR.8547)). The draft had let stronger parameter sets such as RSA-3072 and P-256 run until 2035; the final version removed that exception ([Cloud Security Alliance](https://labs.cloudsecurityalliance.org/research/csa-research-note-nist-ir8547-pqc-transition-20261030-csa-st/)).
+
+If you write backend code, that is roughly one product cycle away. And most teams I talk to cannot answer a simple question: where in our systems do we actually use RSA?
+
+## Why a physicist cares about your TLS config
+
+I am a physicist by training, currently finishing an MSc that covers quantum computing, and I write backend code for a living. Those two worlds meet in one algorithm.
+
+RSA is safe because factoring large numbers is hard for classical computers. Elliptic-curve cryptography is safe because the discrete logarithm problem is hard. In 1994 Peter Shor showed that a quantum computer could solve both efficiently by turning them into a period-finding problem, which the quantum Fourier transform handles well. No quantum computer today is large and stable enough to run Shor's algorithm against a real key. But that is not the deadline that matters.
+
+The deadline that matters is "harvest now, decrypt later". Anyone recording your encrypted traffic today can store it and decrypt it once a large enough machine exists. If your data needs to stay secret for ten years, you are already late.
+
+## The replacements exist. The hard part is finding what to replace.
+
+In August 2024 NIST published three post-quantum standards: ML-KEM for key exchange ([FIPS 203](https://csrc.nist.gov/pubs/fips/203/final)), and ML-DSA and SLH-DSA for signatures ([FIPS 204](https://csrc.nist.gov/pubs/fips/204/final), [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final)). The plumbing is catching up fast: since OpenSSL 3.5, TLS 1.3 connections between two up-to-date endpoints negotiate a hybrid post-quantum key exchange, X25519MLKEM768, without any configuration ([OpenSSL 3.5 coverage](https://postquantum.com/security-pqc/openssl-3-5-pqc-default/)).
+
+So TLS will mostly take care of itself as you upgrade. Your own code will not. RSA and elliptic curves hide in places no upgrade touches:
+
+- application code that encrypts a field with RSA-OAEP or signs a token with ECDSA,
+- certificates and private keys sitting in repos, containers and secret stores,
+- internal services pinned to old TLS libraries,
+- JWTs, webhooks and licence keys signed years ago by someone who has left.
+
+You cannot migrate what you cannot see. That is the problem I set out to solve.
+
+## Meet Kyberpunk
+
+Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA). (Kyber was ML-KEM's name before standardisation; the pun was too good to pass up.)
+
+It does three things.
+
+**Find.** One command scans source code, key and certificate files, and live TLS endpoints:
+
+<!-- TODO before publish: regenerate from examples/ with the v0.1 binary. -->
+
+```
+$ kyberpunk scan .
+P1 private-key RSA-2048                 ./certs/server.key
+P1 code        TLS ECDHE (no X25519MLKEM768) ./gateway/main.go:11 (tls.Config CurvePreferences excludes hybrid PQ key exchange)
+P1 code        RSA                      ./orders/crypto.py:10 (call padding.OAEP, call padding.MGF1)
+P2 code        RSA                      ./orders/crypto.py:4 (call rsa.generate_private_key)
+P2 code        EC                       ./orders/crypto.py:15 (call ec.generate_private_key, call ec.SECP256R1)
+P2 code        EC                       ./orders/crypto.py:16 (key method signing_key.sign (heuristic), call ec.ECDSA)
+P3 certificate RSA-2048                 ./certs/server.crt (subject=CN=orders.internal; expires=Dec  3 23:44:01 2027 +00:00; signed with sha256WithRSAEncryption)
+
+7 quantum-vulnerable of 7 crypto assets found (P1 3, P2 3, P3 1)
+```
+
+The output is also available as a CycloneDX Cryptography Bill of Materials (CBOM), the open standard for crypto inventories that shipped in CycloneDX 1.6 ([OWASP](https://cyclonedx.org/capabilities/cbom/)), so it plugs into tools you may already use.
+
+<!-- TODO before publish: Milestone 3 (policy profiles, risk scoring) and `kyberpunk explain` (Milestone 2) must exist for this paragraph to be true. -->
+
+**Judge.** Each finding says what it is, why it matters and what to do next. Findings get a deadline and a priority from a policy profile (NIST IR 8547, CNSA 2.0, BSI, or your own YAML). Long-lived secrets exposed to the network come first, because "harvest now, decrypt later" makes them urgent today.
+
+**Replace.** A small library with an API that is hard to get wrong. Here is RSA-OAEP in Python with the `cryptography` package:
+
+```python
+from cryptography.hazmat.primitives.asymmetric import rsa, padding
+from cryptography.hazmat.primitives import hashes
+
+key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+ct = key.public_key().encrypt(
+    secret,
+    padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None),
+)
+pt = key.decrypt(ct, padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
+```
+
+And the same job with Kyberpunk:
+
+```python
+from kyberpunk import kem
+
+pk, sk = kem.generate_keypair()          # X25519 + ML-KEM-768
+ct = kem.seal(pk, secret, aad=b"orders-v1")
+pt = kem.open(sk, ct, aad=b"orders-v1")
+```
+
+No padding modes, no key sizes, no nonces to manage. The ciphertext carries an algorithm identifier and a version, so the next migration is a configuration change, not a data rewrite.
+
+## What I deliberately did not do
+
+<!-- TODO before publish: confirm the pinned aws-lc-rs/aws-lc-sys uses mlkem-native for ML-KEM. -->
+
+I did not write any cryptographic primitives. The maths comes from AWS-LC, a widely deployed library whose ML-KEM is backed by formally verified code from the Linux Foundation's PQ Code Package. Kyberpunk is a thin, typed layer on top.
+
+It is hybrid by default. Each key exchange combines classical X25519 with ML-KEM, and each signature combines Ed25519 with ML-DSA. An attacker has to break both. Post-quantum schemes are young, and hybrid is the cautious choice.
+
+It is not audited yet. This is v0.1. Use the scanner freely; treat the library as pre-production until the external audit planned before v1.0 is done. I would rather say that up front than have you find out later.
+
+## What works today, and what is next
+
+<!-- TODO before publish: check this list against the v0.1 release notes. -->
+
+v0.1 scans Python, Go, Java, JavaScript/TypeScript, C/C++ and Rust code, PEM and DER keys and certificates, and TLS endpoints. It ships the library for Rust and Python, a GitHub Action that fails a build when new RSA sneaks in, SARIF output for code scanning, and policy profiles that map each finding to the NIST deadlines. Next up: an external audit before v1.0, then infrastructure (web servers, Kubernetes, cloud KMS and HSMs, private CAs). See the [roadmap](https://github.com/bjornaer/kyberpunk/blob/main/docs/SPEC.md#milestones-2-to-5).
+
+It also works with AI coding agents. Kyberpunk ships an Agent Skill and an MCP server, so you can ask your agent to "find and replace RSA in this repo" and it will run the scanner and walk through the fixes using the migration recipes.
+
+## How you can help
+
+- Run `kyberpunk scan` on a repo you know well and tell me what it missed or got wrong. False positives are the fastest way to make it better.
+- If you know the crypto APIs of a language we do not cover yet, the detection rules are short and readable.
+- If you are a cryptographer, please tear the [design doc](https://github.com/bjornaer/kyberpunk/blob/main/docs/FORMAT.md) apart. That is what it is for.
+
+The code is free and open source under Apache 2.0: [github.com/bjornaer/kyberpunk](https://github.com/bjornaer/kyberpunk). 2030 is closer than it looks. Let's not leave this to the last sprint.
+
+---
+
+*Max Schulkin is a physicist and backend engineer based in Madrid. Kyberpunk is a personal open-source project and is not affiliated with his employer.*
