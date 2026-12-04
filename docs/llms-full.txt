@@ -49,7 +49,7 @@ Until v0.1 there are no release binaries; `cargo install` builds from source and
 
 Output formats: text, JSON (`--json`), SARIF 2.1.0 (`--format sarif`) and a CycloneDX 1.6 cryptography bill of materials (`--cbom FILE`). The scanner runs offline; only `--tls` opens network connections, and only to the hosts you name. Recall and precision per language are measured on a corpus of 40 real repositories, see [`corpus/RESULTS.md`](corpus/RESULTS.md).
 
-**Judge.** Each finding has a rule ID and a priority: P1 for anything exposed to "harvest now, decrypt later" (key exchange, encryption, private keys, endpoints without hybrid TLS), P2 for signatures and other code, P3 for certificates and public keys. `kyberpunk explain KP001` prints why a rule matters and how to fix it. Each finding also gets a deadline from a policy profile (`--policy`): NIST IR 8547 (default), the federal high-value dates from OMB M-26-15, BSI TR-02102-1, or your own YAML ([policies](docs/policies.md)). A risk score (0-100) ranks findings by how long the data must stay secret and how exposed the system is, from a `kyberpunk.yaml` you write ([risk](docs/risk.md)). Planned: a CNSA 2.0 profile.
+**Judge.** Each finding has a rule ID and a priority: P1 for anything exposed to "harvest now, decrypt later" (key exchange, encryption, private keys, endpoints without hybrid TLS), P2 for signatures and other code, P3 for certificates and public keys. `kyberpunk explain KP001` prints why a rule matters and how to fix it. Each finding also gets a deadline from a policy profile (`--policy`): NIST IR 8547 (default), the federal high-value dates from OMB M-26-15, BSI TR-02102-1, or your own YAML ([policies](docs/policies.md)). A risk score (0-100) ranks findings by how long the data must stay secret and how exposed the system is, from a `kyberpunk.yaml` you write ([risk](docs/risk.md)). Each finding also says how much it grows after migration and which limits that can hit ([size impact](docs/size-impact.md)). Planned: a CNSA 2.0 profile.
 
 **Replace.** A small library, in Rust, Python, Go, Node.js and Java (a JCA provider), plus a C ABI, whose default is hybrid: X25519 + ML-KEM-768 for encryption, ML-DSA-65 + Ed25519 for signatures. Keys are typed, nonces and randomness are never caller-supplied, and every key, ciphertext and signature carries a format version and algorithm ID ([formats](docs/FORMAT.md)). Planned: codemods that rewrite common patterns.
 
@@ -112,7 +112,7 @@ Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`
 | Area | Works now | Planned |
 | --- | --- | --- |
 | Scanner | Python, Go, Java, JS/TS, C/C++, Rust; PEM/DER/OpenSSH keys and certificates; TLS endpoints; text, JSON, SARIF, CBOM | More languages (C#, Kotlin, Swift, PHP, Ruby); infrastructure config (nginx, OpenSSH, Kubernetes) |
-| Judge | P1/P2/P3 priority, rule IDs, `explain`, policy deadlines (NIST IR 8547, OMB M-26-15, BSI, custom YAML), risk scores by data lifetime and exposure | CNSA 2.0 profile, codemods, size-impact warnings, org status report |
+| Judge | P1/P2/P3 priority, rule IDs, `explain`, policy deadlines (NIST IR 8547, OMB M-26-15, BSI, custom YAML), risk scores by data lifetime and exposure, size-impact warnings | CNSA 2.0 profile, codemods, org status report |
 | Library | Rust, Python, Go, Node.js, Java (JCA) and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC | Standard-compatible formats (X-Wing, LAMPS composite); packages on registries at v0.1 |
 | CI | GitHub Action and GitLab template with SARIF and baseline | Release binaries, Marketplace listing |
 | Assurance | NIST known-answer tests, OpenSSL interop, fuzzing in CI | External audit, OSS-Fuzz, timing-leak checks, FIPS mode |
@@ -851,6 +851,36 @@ Try it on the demo: `cd examples/demo && kyberpunk scan .` (the demo has a `kybe
 
 ---
 
+Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/size-impact.md
+
+# Size impact
+
+Post-quantum keys, ciphertexts and signatures are larger than RSA and elliptic-curve ones. Most systems absorb that, but fixed limits do not: database columns, message size caps, HTTP header limits, packet sizes. Every vulnerable finding in `kyberpunk scan --json` carries a `size_impact`:
+
+```json
+"size_impact": {
+  "what": "signature",
+  "before_bytes": 256,
+  "after_bytes": 3377,
+  "note": "Composite signatures are 3,377 bytes (verifying key 1,988). Signed tokens in HTTP headers or cookies can exceed common limits (8 KB headers, 4 KB cookies)."
+}
+```
+
+`before_bytes` is filled when the algorithm says (`RSA-2048`, `EC P-256`, `Ed25519`); a code finding such as a call to `rsa.generate_private_key` does not carry a key size, so it is `null`. In SARIF the note is `properties.size_impact`.
+
+| Rule | What grows | After migration | Watch out for |
+| --- | --- | --- | --- |
+| KP001 | ciphertext | +1,140 bytes per message (`kem.seal`) | fixed-size columns, message size limits |
+| KP002 | signature | 3,377 bytes (verifying key 1,988) | JWTs in headers (8 KB), cookies (4 KB) |
+| KP003, KP004 | TLS client key share | 1,216 bytes instead of 32 (X25519MLKEM768) | ClientHello no longer fits one 1,500-byte packet; some middleboxes mishandle it |
+| KP005 | secret key | 2,436 bytes (kem) or 68 bytes (sig seeds) | key stores, HSM slots |
+| KP006 | certificate key + signature | about 5.2 KB (ML-DSA-65: 1,952-byte key, 3,309-byte signature) | chains above TCP's initial congestion window (about 14.6 KB) cost a round trip |
+| KP007 | public key | 1,220 bytes (kem) or 1,988 bytes (sig) | where keys are embedded or sent |
+
+Sources: Kyberpunk's formats ([FORMAT.md](FORMAT.md)); ML-KEM-768 and ML-DSA-65 sizes from FIPS 203 and FIPS 204.
+
+---
+
 Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/docs/reference/json-output.md
 
 # JSON output (`kyberpunk.scan/1`)
@@ -900,6 +930,7 @@ but never removed or changed in meaning. Breaking changes get `kyberpunk.scan/2`
 | `deadline` | Migrate-by date (`YYYY-MM-DD`) under the selected [policy](../policies.md); `null` if not vulnerable. |
 | `disallowed_after` | Hard stop date if the policy sets one, else `null`. |
 | `fix` | What to do (same text as `kyberpunk explain`); `null` if not vulnerable. |
+| `size_impact` | `{what, before_bytes, after_bytes, note}`: how much this grows after migration ([size impact](../size-impact.md)); `null` if not vulnerable. |
 | `risk` | `{score, data_lifetime_years, exposure, hndl}` from the [risk config](../risk.md); `null` if not vulnerable. Lifetime and exposure are `null` when no config matches. |
 
 `policy` (top level) names the profile and its source. These fields were added within `kyberpunk.scan/1` (additive).
