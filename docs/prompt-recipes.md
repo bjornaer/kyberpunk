@@ -23,3 +23,7 @@ Copy one of these into your coding agent. They assume `kyberpunk` is installed (
 **Inventory for an audit**
 
 > Generate a CycloneDX CBOM with `kyberpunk scan --cbom cbom.json .` and summarise it: counts by algorithm and priority, and the five most urgent items with file and line.
+
+**Status report across repositories**
+
+> For each repository in this list, run `kyberpunk scan --json .` from its root and save the output as `scans/<repository>.json`. Then run `kyberpunk report --title "Post-quantum migration status" scans/*.json` and summarise the result for management in five sentences.
