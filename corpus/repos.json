@@ -208,5 +208,35 @@
   "url": "https://github.com/DaveGamble/cJSON",
   "commit": "6d9f2443ab071f86e5d9b43025a40929ec41c46c",
   "lang": "c"
+ },
+ {
+  "name": "rage",
+  "url": "https://github.com/str4d/rage",
+  "commit": "39ca692d9aa5d1b58cde5ac4786115fbf1a884f6",
+  "lang": "rust"
+ },
+ {
+  "name": "jsonwebtoken",
+  "url": "https://github.com/Keats/jsonwebtoken",
+  "commit": "3b6f68fcd21311143bbeb83e78e3a6001cc15ae5",
+  "lang": "rust"
+ },
+ {
+  "name": "russh",
+  "url": "https://github.com/Eugeny/russh",
+  "commit": "ba6e2c165ccc71761004560cbd590d64db09b25d",
+  "lang": "rust"
+ },
+ {
+  "name": "rcgen",
+  "url": "https://github.com/rustls/rcgen",
+  "commit": "c8c7a5eea5eabf0fc49e44fe906694ec34a54860",
+  "lang": "rust"
+ },
+ {
+  "name": "serde-json",
+  "url": "https://github.com/serde-rs/json",
+  "commit": "f51fa15a7015c7d02817a46d2db44c899a0016e8",
+  "lang": "rust"
  }
 ]

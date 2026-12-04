@@ -70,6 +70,7 @@ pub fn scan(path: &Path, src: &[u8]) -> Vec<Finding> {
         Some("py") => (tree_sitter_python::LANGUAGE, true),
         Some("go") => (tree_sitter_go::LANGUAGE, false),
         Some("java") => return crate::java::scan(path, src),
+        Some("rs") => return crate::rust::scan(path, src),
         Some("c" | "h" | "cc" | "cpp" | "cxx" | "c++" | "hpp" | "hh" | "hxx") => {
             return crate::c::scan(path, src);
         }
