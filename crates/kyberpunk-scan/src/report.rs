@@ -4,11 +4,20 @@
 use serde_json::{Value, json};
 
 use crate::policy::Policy;
+use crate::risk::Config;
 use crate::{Finding, rules};
 
 pub const JSON_SCHEMA: &str = "kyberpunk.scan/1";
 
-pub fn json(findings: &[Finding], policy: &Policy) -> Value {
+/// What the reports need besides the findings.
+pub struct Context<'a> {
+    pub policy: &'a Policy,
+    pub config: &'a Config,
+    pub year: i32,
+}
+
+pub fn json(findings: &[Finding], ctx: &Context) -> Value {
+    let policy = ctx.policy;
     let count = |p| findings.iter().filter(|f| f.priority() == p).count();
     json!({
         "schema": JSON_SCHEMA,
@@ -33,11 +42,13 @@ pub fn json(findings: &[Finding], policy: &Policy) -> Value {
             "deadline": policy.deadline(f).map(|d| d.migrate_by),
             "disallowed_after": policy.deadline(f).and_then(|d| d.disallowed_after),
             "fix": f.vulnerable.then(|| f.rule().fix),
+            "risk": ctx.config.assess(policy, f, ctx.year),
         })).collect::<Vec<_>>(),
     })
 }
 
-pub fn sarif(findings: &[Finding], policy: &Policy) -> Value {
+pub fn sarif(findings: &[Finding], ctx: &Context) -> Value {
+    let policy = ctx.policy;
     let vulnerable: Vec<&Finding> = findings.iter().filter(|f| f.vulnerable).collect();
     let rules: Vec<Value> = rules::RULES
         .iter()
@@ -77,8 +88,10 @@ pub fn sarif(findings: &[Finding], policy: &Policy) -> Value {
                 }
                 json!({"physicalLocation": loc})
             };
+            let risk = ctx.config.assess(policy, f, ctx.year);
             json!({
                 "ruleId": f.rule().id,
+                "rank": risk.as_ref().map_or(-1.0, |r| f64::from(r.score)),
                 "level": level,
                 "message": {"text": text},
                 "locations": [location],

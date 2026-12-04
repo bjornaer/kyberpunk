@@ -5,6 +5,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use kyberpunk_scan::policy::{self, Policy};
+use kyberpunk_scan::risk::{self, Config};
 use kyberpunk_scan::{Finding, cbom, files, report, rules, source, tls};
 
 const SKIP_DIRS: &[&str] = &[".git", "target", "node_modules", ".venv", "venv", "vendor"];
@@ -26,6 +27,8 @@ SCAN OPTIONS
     --tls HOST[:PORT]          Probe a TLS endpoint (repeatable; port 443 default)
     --policy NAME|FILE         Deadlines per finding: nist-ir-8547 (default),
                                nist-ir-8547-federal, bsi-tr-02102-1, or a YAML file
+    --config FILE              Project config: data lifetime and exposure per path, for
+                               risk scores (default: ./kyberpunk.yaml if present)
     --baseline FILE            JSON output of an earlier scan; its findings are still
                                reported but don't fail the scan (exit code 1 only
                                for new ones). Create one: kyberpunk scan --json . > FILE
@@ -68,7 +71,8 @@ fn usage(msg: &str) -> ExitCode {
 fn scan(args: &[String]) -> ExitCode {
     let (mut format, mut cbom_out, mut hosts, mut paths) = ("text", None, Vec::new(), Vec::new());
     let mut baseline_file = None;
-    let mut policy_name = "nist-ir-8547".to_owned();
+    let mut policy_name = None;
+    let mut config_file = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -82,13 +86,17 @@ fn scan(args: &[String]) -> ExitCode {
                 None => return usage("--cbom takes a file path"),
             },
             "--policy" => match it.next() {
-                Some(v) => policy_name = v.clone(),
+                Some(v) => policy_name = Some(v.clone()),
                 None => {
                     return usage(&format!(
                         "--policy takes a built-in ({}) or a YAML file",
                         policy::BUILT_IN.join(", ")
                     ));
                 }
+            },
+            "--config" => match it.next() {
+                Some(v) => config_file = Some(v.clone()),
+                None => return usage("--config takes the path of a kyberpunk.yaml"),
             },
             "--baseline" => match it.next() {
                 Some(v) => baseline_file = Some(v.clone()),
@@ -116,6 +124,22 @@ fn scan(args: &[String]) -> ExitCode {
         return ExitCode::from(2);
     }
 
+    let config_file = config_file.or_else(|| {
+        Path::new("kyberpunk.yaml")
+            .exists()
+            .then(|| "kyberpunk.yaml".to_owned())
+    });
+    let config = match config_file.as_deref().map(Config::load) {
+        None => Config::default(),
+        Some(Ok(c)) => c,
+        Some(Err(msg)) => {
+            eprintln!("error: {msg}");
+            return ExitCode::from(2);
+        }
+    };
+    let policy_name = policy_name
+        .or_else(|| config.policy.clone())
+        .unwrap_or_else(|| "nist-ir-8547".to_owned());
     let policy = match Policy::load(&policy_name) {
         Ok(p) => p,
         Err(msg) => {
@@ -142,12 +166,22 @@ fn scan(args: &[String]) -> ExitCode {
     for f in &mut findings {
         f.baseline = baseline.contains(&f.baseline_key());
     }
-    // Stable sort: P1, P2, P3, then not vulnerable; scan order within each.
-    findings.sort_by_key(|f| (f.priority() == 0, f.priority()));
+    let year = risk::this_year();
+    let ctx = report::Context {
+        policy: &policy,
+        config: &config,
+        year,
+    };
+    // P1, P2, P3, then not vulnerable; higher risk first within a priority,
+    // scan order otherwise (stable sort).
+    findings.sort_by_key(|f| {
+        let score = config.assess(&policy, f, year).map_or(0, |r| r.score);
+        (f.priority() == 0, f.priority(), std::cmp::Reverse(score))
+    });
     match format {
-        "json" => println!("{:#}", report::json(&findings, &policy)),
-        "sarif" => println!("{:#}", report::sarif(&findings, &policy)),
-        _ => summary(&findings, &policy),
+        "json" => println!("{:#}", report::json(&findings, &ctx)),
+        "sarif" => println!("{:#}", report::sarif(&findings, &ctx)),
+        _ => summary(&findings, &ctx, config_file.is_some()),
     }
     if let Some(file) = cbom_out {
         let json = format!("{:#}\n", cbom::render(&findings));
@@ -259,7 +293,8 @@ fn walk(path: &Path, out: &mut Vec<Finding>) {
     }
 }
 
-fn summary(findings: &[Finding], policy: &Policy) {
+fn summary(findings: &[Finding], ctx: &report::Context, show_risk: bool) {
+    let policy = ctx.policy;
     for f in findings {
         let loc = match f.line {
             Some(l) => format!("{}:{l}", f.location),
@@ -276,6 +311,17 @@ fn summary(findings: &[Finding], policy: &Policy) {
         };
         if f.baseline {
             detail.push_str(" [baseline]");
+        }
+        if show_risk && let Some(r) = ctx.config.assess(policy, f, ctx.year) {
+            detail.push_str(&format!(
+                " [risk {}{}]",
+                r.score,
+                if r.hndl {
+                    ", harvest now decrypt later"
+                } else {
+                    ""
+                }
+            ));
         }
         println!("{mark:2} {:11} {:24} {loc}{detail}", f.kind, f.algorithm);
     }

@@ -198,3 +198,75 @@ fn policy_deadlines() {
             .contains("nist-ir-8547")
     );
 }
+
+#[test]
+fn risk_config() {
+    let dir = std::env::temp_dir().join(format!("kp-risk-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("pay")).unwrap();
+    std::fs::copy(
+        concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/src/app.py"),
+        dir.join("pay/app.py"),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("kyberpunk.yaml"),
+        "policy: bsi-tr-02102-1\nthreat_year: 2030\nassets:\n  - paths: [\"pay/**\"]\n    data_lifetime_years: 10\n    exposure: internet\n",
+    )
+    .unwrap();
+    let bin = env!("CARGO_BIN_EXE_kyberpunk");
+    // Picked up from the working directory; policy from the config.
+    let o = Command::new(bin)
+        .args(["scan", "--json", "pay"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let v = stdout_json(&o);
+    assert_eq!(v["policy"]["name"], "BSI TR-02102-1");
+    let f = &v["findings"][0];
+    assert_eq!(f["risk"]["exposure"], "internet");
+    assert_eq!(f["risk"]["hndl"], true, "{f}");
+    assert!(f["risk"]["score"].as_u64().unwrap() >= 95);
+    // --policy on the command line wins over the config.
+    let o = Command::new(bin)
+        .args(["scan", "--json", "--policy", "nist-ir-8547", "pay"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert_eq!(stdout_json(&o)["policy"]["name"], "NIST IR 8547");
+    // Text shows scores when a config is in use; SARIF carries rank.
+    let text = String::from_utf8(
+        Command::new(bin)
+            .args(["scan", "pay"])
+            .current_dir(&dir)
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap();
+    assert!(
+        text.contains("[risk ") && text.contains("harvest now decrypt later"),
+        "{text}"
+    );
+    let sarif = stdout_json(
+        &Command::new(bin)
+            .args(["scan", "--format", "sarif", "pay"])
+            .current_dir(&dir)
+            .output()
+            .unwrap(),
+    );
+    assert!(sarif["runs"][0]["results"][0]["rank"].as_f64().unwrap() >= 95.0);
+    // A broken config is a usage error that points at the docs.
+    std::fs::write(dir.join("kyberpunk.yaml"), "assets: 5\n").unwrap();
+    let o = Command::new(bin)
+        .args(["scan", "pay"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(2));
+    assert!(
+        String::from_utf8(o.stderr)
+            .unwrap()
+            .contains("docs/risk.md")
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
