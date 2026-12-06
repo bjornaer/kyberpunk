@@ -14,7 +14,8 @@ not a data migration. Lengths are fixed per id; no length prefixes.
 | 0x13 | Signature | ML-DSA-65 sig (3309) · Ed25519 sig (64) |
 | 0x04 | KEM public key, CNSA 2.0 | ML-KEM-1024 ek (1568) |
 | 0x05 | KEM secret key, CNSA 2.0 | ML-KEM-1024 dk (3168, FIPS 203 expanded form) |
-| 0x06 | KEM ciphertext, CNSA 2.0 | ML-KEM-1024 ct (1568) · AES-256-GCM ct+tag |
+| 0x06 | KEM ciphertext, CNSA 2.0, zero nonce (written by 0.2.0; still read) | ML-KEM-1024 ct (1568) · AES-256-GCM ct+tag |
+| 0x07 | KEM ciphertext, CNSA 2.0 | ML-KEM-1024 ct (1568) · AES-256-GCM nonce (12) · ct+tag |
 | 0x14 | Sig verifying key, CNSA 2.0 | ML-DSA-87 pk (2592) |
 | 0x15 | Sig signing key, CNSA 2.0 | ML-DSA-87 seed (32) |
 | 0x16 | Signature, CNSA 2.0 | ML-DSA-87 sig (4627) |
@@ -56,8 +57,14 @@ not interoperable with draft-ietf-lamps-pq-composite-sigs. Signing keys are stor
 
 ```
 key = SHA-384(0x00000001 || ss_mlkem || "kyberpunk/v1/mlkem1024")[0..32]
-ct  = AES-256-GCM(key, nonce = 0^12, aad = header || user_aad, plaintext)
+nonce = 12 random bytes generated inside the crypto module     (id 0x07)
+ct  = AES-256-GCM(key, nonce, aad = header || user_aad, plaintext)
 ```
+
+The zero nonce of id 0x06 is just as safe (single-use key), but FIPS 140-3 approves
+AES-GCM encryption only with a nonce generated inside the module, so `seal` writes id
+0x07 in every build and `open` reads both. The header is part of the AAD, so a 0x07
+ciphertext relabelled as 0x06 does not open.
 
 ML-KEM-1024 alone, no classical component: CNSA 2.0 does not require hybrids and lists
 neither X25519, ChaCha20 nor SHA-3 for this use. The key derivation is the one-step KDF of

@@ -16,6 +16,7 @@ fn hex(v: &Value) -> Vec<u8> {
 fn v1_vectors_still_open_and_verify() {
     check(include_str!("vectors/kyberpunk-v1.json"));
     check(include_str!("vectors/kyberpunk-v1-cnsa.json"));
+    check(include_str!("vectors/kyberpunk-v1-mlkem1024-nonce.json"));
 }
 
 fn check(json: &str) {
@@ -26,7 +27,9 @@ fn check(json: &str) {
     let pt = kem::open(&sk, &hex(&k["ciphertext"]), &hex(&k["aad"])).unwrap();
     assert_eq!(pt, hex(&k["plaintext"]));
 
-    let s = &v["sig"];
+    let Some(s) = v.get("sig") else {
+        return;
+    };
     let vk = sig::VerifyingKey::from_bytes(&hex(&s["verifying_key"])).unwrap();
     sig::verify(&vk, &hex(&s["message"]), &hex(&s["signature"])).unwrap();
 }
