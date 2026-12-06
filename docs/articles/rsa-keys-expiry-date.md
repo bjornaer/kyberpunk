@@ -4,12 +4,6 @@ description: "NIST has set 2030 as the end of the road for RSA and elliptic curv
 author: Max Schulkin
 ---
 
-<!--
-Ready to publish. Every statement below matches the v0.1.0 release
-(4 December 2026). Re-check against the release notes if it is published
-after a later release.
--->
-
 # Your RSA keys have an expiry date. Here is how to find them.
 
 *NIST has set 2030 as the end of the road for RSA and elliptic curves. I built a free, open-source tool that finds them in your code and replaces them with post-quantum cryptography.*
@@ -67,7 +61,7 @@ That is real output from a small demo service in the repository ([`examples/demo
 
 The output is also available as a CycloneDX Cryptography Bill of Materials (CBOM), the open standard for crypto inventories that shipped in CycloneDX 1.6 ([OWASP](https://cyclonedx.org/capabilities/cbom/)), so it plugs into tools you may already use.
 
-**Judge.** Each finding comes with a priority and a rule, and `kyberpunk explain` says what it is, why it matters and what to do next. P1 is anything exposed to "harvest now, decrypt later": key exchange, encryption, private keys, and TLS endpoints without hybrid key exchange. P2 is signatures and other code. P3 is certificates, which you replace at renewal. Each finding also carries a deadline from a policy profile: NIST IR 8547 by default, the earlier federal dates from OMB M-26-15, Germany's BSI TR-02102-1, the NSA's CNSA 2.0 dates for national security systems, or your own YAML. A small config file that says how long each system's data must stay secret and how exposed it is turns that into a risk score, so the payments service with ten-year data on the internet comes before the internal tool.
+**Judge.** Each finding comes with a priority and a rule, and `kyberpunk explain` says what it is, why it matters and what to do next. P1 is anything exposed to "harvest now, decrypt later": key exchange, encryption, private keys, and TLS endpoints without hybrid key exchange. P2 is signatures and other code. P3 is certificates, which you replace at renewal. Each finding also carries a deadline from a policy profile: NIST IR 8547 by default, the earlier federal dates from OMB M-26-15, Germany's BSI TR-02102-1, the NSA's CNSA 2.0 for national security systems, or your own YAML. CNSA 2.0 is stricter than NIST about which post-quantum parameter sets count, so under that profile ML-KEM-768, ML-DSA-65 and hybrids are findings too. A small config file that says how long each system's data must stay secret and how exposed it is turns that into a risk score, so the payments service with ten-year data on the internet comes before the internal tool.
 
 **Replace.** A small library with an API that is hard to get wrong. Here is RSA-OAEP in Python with the `cryptography` package:
 
@@ -93,13 +87,13 @@ ct = kem.seal(pk, secret, aad=b"orders-v1")
 pt = kem.open(sk, ct, aad=b"orders-v1")
 ```
 
-No padding modes, no key sizes, no nonces to manage. Every key, ciphertext and signature starts with a format version and an algorithm identifier, so a future format can be added while existing data stays readable.
+No padding modes, no key sizes, no nonces to manage. Every key, ciphertext and signature starts with a format version and an algorithm identifier, so a new algorithm can be added while existing data stays readable. The CNSA 2.0 parameter sets were added that way: `kem.generate_keypair(suite="mlkem1024")` gives ML-KEM-1024 with AES-256-GCM, `sig.generate_keypair(suite="mldsa87")` gives ML-DSA-87, and the rest of the code stays the same.
 
 ## What I deliberately did not do
 
 I did not write any cryptographic primitives. The maths comes from AWS-LC, a widely deployed library whose ML-KEM is backed by formally verified code from the Linux Foundation's PQ Code Package. Kyberpunk is a thin, typed layer on top.
 
-It is hybrid by default. Each key exchange combines classical X25519 with ML-KEM, and each signature combines Ed25519 with ML-DSA. An attacker has to break both. Post-quantum schemes are young, and hybrid is the cautious choice.
+It is hybrid by default. Each key exchange combines classical X25519 with ML-KEM, and each signature combines Ed25519 with ML-DSA. An attacker has to break both. Post-quantum schemes are young, and hybrid is the cautious choice. The CNSA 2.0 suites are the exception: the NSA does not require hybrids, and CNSA 2.0 lists no classical public-key algorithm, so they are post-quantum only.
 
 It is not audited yet. Use the scanner freely; treat the library as pre-production until the external audit planned before v1.0 is done. I would rather say that up front than have you find out later.
 
@@ -113,13 +107,13 @@ For the person who has to answer the auditor, `kyberpunk report` combines the sc
 
 For TLS settings, `kyberpunk fix` does the edit itself: it puts X25519MLKEM768 first in Go, Node.js, C and Rust curve lists and keeps the old ones as fallback. It was tested on five public Go projects, building and running their tests before and after. Encryption and signature code it leaves to you, with the recipe, because those changes alter data formats.
 
-Next up: ML-KEM-1024 and ML-DSA-87, which the NSA's CNSA 2.0 requires for national security systems, then an external audit before v1.0, then infrastructure (web servers, Kubernetes, cloud KMS and HSMs, private CAs). See the [roadmap](https://github.com/bjornaer/kyberpunk/blob/main/docs/SPEC.md#milestones-2-to-5).
+Next up is v1.0: formats compatible with the emerging standards (X-Wing for key exchange, the IETF LAMPS composite signatures), continuous fuzzing, timing-leak checks, a FIPS mode on a validated backend, and an external audit. After that, infrastructure: web servers, Kubernetes, cloud KMS and HSMs, private CAs. See the [roadmap](https://github.com/bjornaer/kyberpunk/blob/main/docs/SPEC.md#milestones-2-to-5).
 
 It also works with AI coding agents. Kyberpunk ships an [Agent Skill](https://github.com/bjornaer/kyberpunk/blob/main/skills/migrate-to-post-quantum/SKILL.md) and an [MCP server](https://github.com/bjornaer/kyberpunk/blob/main/mcp/README.md), so you can ask your agent to "find and replace RSA in this repo" and it will run the scanner and walk through the fixes using the migration recipes.
 
 ## Try it
 
-Version 0.1.0 is out. Download the scanner for Linux, macOS or Windows from the [release page](https://github.com/bjornaer/kyberpunk/releases/tag/v0.1.0), and get the library with `pip install kyberpunk`, `npm install kyberpunk` or `cargo add kyberpunk`. Every release file has a signed build-provenance attestation, so `gh attestation verify` can tell you it was built from this repository.
+Version 0.2.0 is out. Download the scanner for Linux, macOS or Windows from the [release page](https://github.com/bjornaer/kyberpunk/releases/tag/v0.2.0), and get the library with `pip install kyberpunk`, `npm install kyberpunk` or `cargo add kyberpunk`. Every release file has a signed build-provenance attestation, so `gh attestation verify` can tell you it was built from this repository.
 
 ## How you can help
 
