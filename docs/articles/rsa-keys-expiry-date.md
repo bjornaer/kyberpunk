@@ -107,7 +107,7 @@ For the person who has to answer the auditor, `kyberpunk report` combines the sc
 
 For TLS settings, `kyberpunk fix` does the edit itself: it puts X25519MLKEM768 first in Go, Node.js, C and Rust curve lists and keeps the old ones as fallback. It was tested on five public Go projects, building and running their tests before and after. Encryption and signature code it leaves to you, with the recipe, because those changes alter data formats.
 
-Next up is v1.0: formats compatible with the emerging standards (X-Wing for key exchange, the IETF LAMPS composite signatures), continuous fuzzing, timing-leak checks, a FIPS mode on a validated backend, and an external audit. After that, infrastructure: web servers, Kubernetes, cloud KMS and HSMs, private CAs. See the [roadmap](https://github.com/bjornaer/kyberpunk/blob/main/docs/SPEC.md#milestones-2-to-5).
+Next up is v1.0: continuous fuzzing, timing-leak checks, a FIPS mode on a validated backend, and an external audit. Formats compatible with the emerging standards (X-Wing for key exchange, the IETF LAMPS composite signatures) follow once they are RFCs, as new options next to the current ones. After that, infrastructure: web servers, Kubernetes, cloud KMS and HSMs, private CAs. See the [roadmap](https://github.com/bjornaer/kyberpunk/blob/main/docs/SPEC.md#milestones-2-to-5).
 
 It also works with AI coding agents. Kyberpunk ships an [Agent Skill](https://github.com/bjornaer/kyberpunk/blob/main/skills/migrate-to-post-quantum/SKILL.md) and an [MCP server](https://github.com/bjornaer/kyberpunk/blob/main/mcp/README.md), so you can ask your agent to "find and replace RSA in this repo" and it will run the scanner and walk through the fixes using the migration recipes.
 
