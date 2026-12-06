@@ -122,7 +122,7 @@ Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`
 | Judge | P1/P2/P3 priority, rule IDs, `explain`, policy deadlines (NIST IR 8547, OMB M-26-15, BSI, CNSA 2.0, custom YAML), CNSA 2.0 parameter-set check, risk scores by data lifetime and exposure, size-impact warnings, organisation status report | CNSA 2.0 check for TLS configurations |
 | Library | Rust (crates.io), Python (PyPI), Node.js (npm), Go, Java (JCA) and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC, plus ML-KEM-1024 and ML-DSA-87 suites for CNSA 2.0; `kyberpunk fix` for TLS group lists | Rewrites of encryption and signature code; standard-compatible formats (X-Wing, LAMPS composite) |
 | CI | GitHub Action (uses the signed release binary when pinned to a release) and GitLab template with SARIF and baseline | Marketplace listing |
-| Assurance | NIST known-answer tests, OpenSSL interop, fuzzing on every PR and 1 hour daily (ClusterFuzzLite), timing-leak check in CI | External audit, OSS-Fuzz, FIPS mode |
+| Assurance | NIST known-answer tests, OpenSSL interop, fuzzing on every PR and 1 hour daily (ClusterFuzzLite), timing-leak check in CI; FIPS mode (`--features fips`, ML-KEM-1024 and both signature suites; [FIPS](docs/fips.md)) | External audit, OSS-Fuzz |
 
 Milestones and exit criteria: [`docs/SPEC.md`](docs/SPEC.md). Nothing here is audited or production-ready yet.
 
@@ -1154,7 +1154,8 @@ not a data migration. Lengths are fixed per id; no length prefixes.
 | 0x13 | Signature | ML-DSA-65 sig (3309) · Ed25519 sig (64) |
 | 0x04 | KEM public key, CNSA 2.0 | ML-KEM-1024 ek (1568) |
 | 0x05 | KEM secret key, CNSA 2.0 | ML-KEM-1024 dk (3168, FIPS 203 expanded form) |
-| 0x06 | KEM ciphertext, CNSA 2.0 | ML-KEM-1024 ct (1568) · AES-256-GCM ct+tag |
+| 0x06 | KEM ciphertext, CNSA 2.0, zero nonce (written by 0.2.0; still read) | ML-KEM-1024 ct (1568) · AES-256-GCM ct+tag |
+| 0x07 | KEM ciphertext, CNSA 2.0 | ML-KEM-1024 ct (1568) · AES-256-GCM nonce (12) · ct+tag |
 | 0x14 | Sig verifying key, CNSA 2.0 | ML-DSA-87 pk (2592) |
 | 0x15 | Sig signing key, CNSA 2.0 | ML-DSA-87 seed (32) |
 | 0x16 | Signature, CNSA 2.0 | ML-DSA-87 sig (4627) |
@@ -1196,8 +1197,14 @@ not interoperable with draft-ietf-lamps-pq-composite-sigs. Signing keys are stor
 
 ```
 key = SHA-384(0x00000001 || ss_mlkem || "kyberpunk/v1/mlkem1024")[0..32]
-ct  = AES-256-GCM(key, nonce = 0^12, aad = header || user_aad, plaintext)
+nonce = 12 random bytes generated inside the crypto module     (id 0x07)
+ct  = AES-256-GCM(key, nonce, aad = header || user_aad, plaintext)
 ```
+
+The zero nonce of id 0x06 is just as safe (single-use key), but FIPS 140-3 approves
+AES-GCM encryption only with a nonce generated inside the module, so `seal` writes id
+0x07 in every build and `open` reads both. The header is part of the AAD, so a 0x07
+ciphertext relabelled as 0x06 does not open.
 
 ML-KEM-1024 alone, no classical component: CNSA 2.0 does not require hybrids and lists
 neither X25519, ChaCha20 nor SHA-3 for this use. The key derivation is the one-step KDF of
@@ -1499,7 +1506,7 @@ Each milestone widens one axis: reach, judgement, trust, then infrastructure. Or
 | --- | --- | --- | --- |
 | 2. Reach | More languages, CI | Scanner for Java, JavaScript/TypeScript, C/C++, Rust; bindings for Go, Java (JCA provider), Node; SARIF output; GitHub Action and GitLab template that fail a build on new RSA/ECC; discoverability for people and AI agents (README, problem-phrase recipes, Agent Skill, MCP server, `--json`, stable exit codes, `explain`, llms.txt, repo metadata; see `docs/tasks/discoverability.md`) | Scanner precision and recall measured per language on a public corpus; JCA provider usable through standard `Cipher` / `Signature` names; 5 external projects running it in CI |
 | 3. Judge | Policy and prioritisation | Policy profiles (NIST IR 8547, CNSA 2.0, BSI, custom YAML); risk scoring by data lifetime and exposure (harvest-now-decrypt-later first); codemods that rewrite common patterns to the library; size-impact warnings (keys, signatures, certificate chains, MTU) | Every finding carries a deadline and a fix; codemods proven on the corpus without breaking tests; a security lead can export a status report for one org |
-| 4. Trust | Assurance | External audit of library and scanner; continuous fuzzing (ClusterFuzzLite daily since 6 Dec 2026; OSS-Fuzz once the project qualifies, same build files); timing-leak checks in CI (dudect-style, `tests/timing.rs`); optional OpenSSL 3.5 and mlkem-native backends; FIPS mode that only calls a FIPS 140-3 validated backend; v1.0 API freeze ([review](tasks/v1-formats-and-api.md)). Byte-compatible X-Wing, HPKE-PQ and LAMPS composite formats come after their RFCs, as new suites next to v1 (decided 6 Dec 2026: none is an RFC yet) | Audit findings fixed and report published; no known critical issues; semver 1.0 released |
+| 4. Trust | Assurance | External audit of library and scanner; continuous fuzzing (ClusterFuzzLite daily since 6 Dec 2026; OSS-Fuzz once the project qualifies, same build files); timing-leak checks in CI (dudect-style, `tests/timing.rs`); optional OpenSSL 3.5 and mlkem-native backends; FIPS mode that only calls a FIPS 140-3 validated backend (done 6 Dec 2026 for Rust and the C ABI: [fips](fips.md)); v1.0 API freeze ([review](tasks/v1-formats-and-api.md)). Byte-compatible X-Wing, HPKE-PQ and LAMPS composite formats come after their RFCs, as new suites next to v1 (decided 6 Dec 2026: none is an RFC yet) | Audit findings fixed and report published; no known critical issues; semver 1.0 released |
 | 5. Infrastructure | Beyond application code | Checks and fixes for OpenSSL, nginx, HAProxy, OpenSSH, Kubernetes ingress and cert-manager; cloud KMS and HSM (PKCS#11) inventory; hybrid / composite X.509 tooling for private CAs; passive network scan from packet captures; progress dashboard | One reference org migrated end to end, with before/after CBOM showing the reduction |
 
 ## Long-term roadmap

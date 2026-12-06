@@ -9,6 +9,9 @@ All notable changes. Versions follow [semver](https://semver.org); before 1.0, m
 - `kem::Suite` and `sig::Suite` are `#[non_exhaustive]`, and `Suite::ALL` is a slice (`&'static [Suite]`), so new suites can be added after 1.0 without breaking the API.
 - Timing-leak check in CI: Welch's t-test on `kem::open` timings, every suite. Gating: ML-KEM implicit rejection against AEAD-only failure. Report only: fixed against fresh ciphertexts, which shows a 0.05% difference for the hybrid suite that no single component reproduces (documented in `tests/timing.rs` for the audit). A self-test checks the harness catches a deliberate leak.
 - Continuous fuzzing: ClusterFuzzLite runs every fuzz target for an hour a day, keeping its corpus; fuzz targets now cover every suite, with CNSA 2.0 seeds.
+- FIPS mode: `--features fips` builds against the AWS-LC-FIPS module and refuses the hybrid KEM suite (X25519 and ChaCha20-Poly1305 are not approved); `kyberpunk::fips()`, `Suite::fips_approved()`. Tests check every primitive against the module's service indicator. Rust and the C ABI; see docs/fips.md.
+- ML-KEM-1024 `seal` now writes ciphertext id 0x07: the AES-GCM nonce is generated inside the module and sent with the ciphertext (+12 bytes; `KP_MLKEM1024_OVERHEAD` is 1600), because FIPS 140-3 approves GCM encryption only that way. `open` still reads 0.2.0's id 0x06.
+- Go: `Seal` and `Sign` no longer panic when the C library reports a too-small buffer.
 - aws-lc-rs requirement relaxed from `=1.19.0` to `1.19` (any 1.x from 1.19); CI also tests the newest 1.x.
 
 ## 0.2.0 (2026-12-06)
