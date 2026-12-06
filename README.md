@@ -9,7 +9,7 @@ Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastruct
 Download the scanner for Linux (x86_64, arm64; glibc 2.28+), macOS or Windows from the [latest release](https://github.com/bjornaer/kyberpunk/releases/latest), or build it:
 
 ```
-cargo install --locked --git https://github.com/bjornaer/kyberpunk --tag v0.1.0 kyberpunk-scan
+cargo install --locked --git https://github.com/bjornaer/kyberpunk --tag v0.2.0 kyberpunk-scan
 kyberpunk scan examples/demo
 ```
 

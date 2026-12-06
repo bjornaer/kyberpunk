@@ -17,7 +17,7 @@ Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastruct
 Download the scanner for Linux (x86_64, arm64; glibc 2.28+), macOS or Windows from the [latest release](https://github.com/bjornaer/kyberpunk/releases/latest), or build it:
 
 ```
-cargo install --locked --git https://github.com/bjornaer/kyberpunk --tag v0.1.0 kyberpunk-scan
+cargo install --locked --git https://github.com/bjornaer/kyberpunk --tag v0.2.0 kyberpunk-scan
 kyberpunk scan examples/demo
 ```
 
@@ -1010,7 +1010,7 @@ but never removed or changed in meaning. Breaking changes get `kyberpunk.scan/2`
 ```json
 {
   "schema": "kyberpunk.scan/1",
-  "tool": {"name": "kyberpunk", "version": "0.1.0"},
+  "tool": {"name": "kyberpunk", "version": "0.2.0"},
   "policy": {"name": "NIST IR 8547", "source": "NIST IR 8547 (final, October 2026), Tables 2 and 4, ..."},
   "summary": {"total": 7, "vulnerable": 7, "p1": 3, "p2": 3, "p3": 1},
   "findings": [
@@ -1117,7 +1117,7 @@ Inputs: `path` (default `.`), `baseline` (default none), `fail-on`
 `sarif`. Results appear in the repository's Security tab under code scanning,
 and as text in the job summary.
 
-Pinned to a release tag (`@v0.1.0`) or that tag's commit SHA, the action
+Pinned to a release tag (`@v0.2.0`) or that tag's commit SHA, the action
 downloads the release binary and checks it against the release's SHA256SUMS.
 Pinned anywhere else (a branch, another commit), it builds the scanner with
 `cargo` on first use (cached afterwards); GitHub-hosted runners have Rust.

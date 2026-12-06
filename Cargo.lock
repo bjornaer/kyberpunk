@@ -413,7 +413,7 @@ dependencies = [
 
 [[package]]
 name = "kyberpunk"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aws-lc-rs",
  "serde_json",
@@ -422,7 +422,7 @@ dependencies = [
 
 [[package]]
 name = "kyberpunk-ffi"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kyberpunk",
  "zeroize",
@@ -430,7 +430,7 @@ dependencies = [
 
 [[package]]
 name = "kyberpunk-jni"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jni",
  "kyberpunk",
@@ -438,7 +438,7 @@ dependencies = [
 
 [[package]]
 name = "kyberpunk-node"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kyberpunk",
  "napi",
@@ -448,7 +448,7 @@ dependencies = [
 
 [[package]]
 name = "kyberpunk-py"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kyberpunk",
  "pyo3",
@@ -457,7 +457,7 @@ dependencies = [
 
 [[package]]
 name = "kyberpunk-scan"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "data-encoding",
  "rustls",
