@@ -36,3 +36,22 @@ func TestKemKeyIsNotASigningKey(t *testing.T) {
 		t.Fatal("kem public key accepted as verifying key")
 	}
 }
+
+func TestMLDSA87(t *testing.T) {
+	vk, sk, err := sig.GenerateKeypairMLDSA87()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sk.Wipe()
+	s, err := sig.Sign(sk, []byte("m"))
+	if err != nil || len(s) != sig.SignatureSizeMLDSA87 {
+		t.Fatalf("sign: %d %v", len(s), err)
+	}
+	if err := sig.Verify(vk, []byte("m"), s); err != nil {
+		t.Fatal(err)
+	}
+	other, _, _ := sig.GenerateKeypair()
+	if err := sig.Verify(other, []byte("m"), s); err == nil {
+		t.Fatal("verified under a key of another suite")
+	}
+}

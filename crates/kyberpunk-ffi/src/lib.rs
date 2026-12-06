@@ -25,6 +25,12 @@ pub const KP_KEM_OVERHEAD: usize = 1140;
 pub const KP_SIG_VERIFYING_KEY_LEN: usize = 1988;
 pub const KP_SIG_SIGNING_KEY_LEN: usize = 68;
 pub const KP_SIG_SIGNATURE_LEN: usize = 3377;
+pub const KP_MLKEM1024_PUBLIC_KEY_LEN: usize = 1572;
+pub const KP_MLKEM1024_SECRET_KEY_LEN: usize = 3172;
+pub const KP_MLKEM1024_OVERHEAD: usize = 1588;
+pub const KP_MLDSA87_VERIFYING_KEY_LEN: usize = 2596;
+pub const KP_MLDSA87_SIGNING_KEY_LEN: usize = 36;
+pub const KP_MLDSA87_SIGNATURE_LEN: usize = 4631;
 
 /// Borrow `(ptr, len)` as a slice; NULL is allowed only when `len == 0`.
 unsafe fn input<'a>(ptr: *const u8, len: usize) -> Option<&'a [u8]> {
@@ -58,6 +64,34 @@ fn guard(f: impl FnOnce() -> i32 + UnwindSafe) -> i32 {
     catch_unwind(f).unwrap_or(KP_ERR)
 }
 
+/// Copy a generated key pair into caller buffers of exactly the suite's sizes.
+fn write_pair(a: &[u8], out_a: *mut u8, b: &[u8], out_b: *mut u8) -> i32 {
+    if out_a.is_null() || out_b.is_null() {
+        return KP_ERR_NULL;
+    }
+    // SAFETY: caller guarantees buffers of the documented sizes, which are
+    // the lengths of `a` and `b` (checked by the sizes_match_the_library test).
+    unsafe {
+        std::ptr::copy_nonoverlapping(a.as_ptr(), out_a, a.len());
+        std::ptr::copy_nonoverlapping(b.as_ptr(), out_b, b.len());
+    }
+    KP_OK
+}
+
+fn kem_generate(suite: kem::Suite, pk: *mut u8, sk: *mut u8) -> i32 {
+    match kem::generate_keypair_with(suite) {
+        Ok((p, s)) => write_pair(&p.to_bytes(), pk, &s.to_bytes(), sk),
+        Err(_) => KP_ERR,
+    }
+}
+
+fn sig_generate(suite: sig::Suite, vk: *mut u8, sk: *mut u8) -> i32 {
+    match sig::generate_keypair_with(suite) {
+        Ok((v, s)) => write_pair(&v.to_bytes(), vk, &s.to_bytes(), sk),
+        Err(_) => KP_ERR,
+    }
+}
+
 /// Writes a KEM public key (KP_KEM_PUBLIC_KEY_LEN bytes) and secret key
 /// (KP_KEM_SECRET_KEY_LEN bytes). Wipe the secret key buffer when done.
 ///
@@ -65,22 +99,19 @@ fn guard(f: impl FnOnce() -> i32 + UnwindSafe) -> i32 {
 /// `pk` and `sk` must point to buffers of at least the sizes above.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kp_kem_generate_keypair(pk: *mut u8, sk: *mut u8) -> i32 {
-    guard(|| {
-        if pk.is_null() || sk.is_null() {
-            return KP_ERR_NULL;
-        }
-        let Ok((p, s)) = kem::generate_keypair() else {
-            return KP_ERR;
-        };
-        let pb = p.to_bytes();
-        let sb = s.to_bytes();
-        // SAFETY: caller guarantees buffer sizes.
-        unsafe {
-            std::ptr::copy_nonoverlapping(pb.as_ptr(), pk, KP_KEM_PUBLIC_KEY_LEN.min(pb.len()));
-            std::ptr::copy_nonoverlapping(sb.as_ptr(), sk, KP_KEM_SECRET_KEY_LEN.min(sb.len()));
-        }
-        KP_OK
-    })
+    guard(|| kem_generate(kem::Suite::X25519MlKem768, pk, sk))
+}
+
+/// CNSA 2.0 suite: ML-KEM-1024 + AES-256-GCM. Writes a public key
+/// (KP_MLKEM1024_PUBLIC_KEY_LEN) and secret key (KP_MLKEM1024_SECRET_KEY_LEN).
+/// `kp_kem_seal`/`kp_kem_open` take either suite; ciphertexts are
+/// `pt_len + KP_MLKEM1024_OVERHEAD` bytes.
+///
+/// # Safety
+/// As for `kp_kem_generate_keypair`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kp_kem_generate_keypair_mlkem1024(pk: *mut u8, sk: *mut u8) -> i32 {
+    guard(|| kem_generate(kem::Suite::MlKem1024, pk, sk))
 }
 
 /// Encrypts `pt` to `pk`; `aad` is authenticated, not encrypted. The
@@ -154,22 +185,19 @@ pub unsafe extern "C" fn kp_kem_open(
 /// `vk` and `sk` must point to buffers of at least the sizes above.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kp_sig_generate_keypair(vk: *mut u8, sk: *mut u8) -> i32 {
-    guard(|| {
-        if vk.is_null() || sk.is_null() {
-            return KP_ERR_NULL;
-        }
-        let Ok((v, s)) = sig::generate_keypair() else {
-            return KP_ERR;
-        };
-        let vb = v.to_bytes();
-        let sb = s.to_bytes();
-        // SAFETY: caller guarantees buffer sizes.
-        unsafe {
-            std::ptr::copy_nonoverlapping(vb.as_ptr(), vk, KP_SIG_VERIFYING_KEY_LEN.min(vb.len()));
-            std::ptr::copy_nonoverlapping(sb.as_ptr(), sk, KP_SIG_SIGNING_KEY_LEN.min(sb.len()));
-        }
-        KP_OK
-    })
+    guard(|| sig_generate(sig::Suite::MlDsa65Ed25519, vk, sk))
+}
+
+/// CNSA 2.0 suite: plain ML-DSA-87. Writes a verifying key
+/// (KP_MLDSA87_VERIFYING_KEY_LEN) and signing key (KP_MLDSA87_SIGNING_KEY_LEN).
+/// `kp_sig_sign`/`kp_sig_verify` take either suite; signatures are
+/// KP_MLDSA87_SIGNATURE_LEN bytes.
+///
+/// # Safety
+/// As for `kp_sig_generate_keypair`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kp_sig_generate_keypair_mldsa87(vk: *mut u8, sk: *mut u8) -> i32 {
+    guard(|| sig_generate(sig::Suite::MlDsa87, vk, sk))
 }
 
 /// Signs `msg`; the signature is KP_SIG_SIGNATURE_LEN bytes.
@@ -239,5 +267,20 @@ mod tests {
         assert_eq!(vk.to_bytes().len(), KP_SIG_VERIFYING_KEY_LEN);
         assert_eq!(ssk.to_bytes().len(), KP_SIG_SIGNING_KEY_LEN);
         assert_eq!(sig::sign(&ssk, b"").unwrap().len(), KP_SIG_SIGNATURE_LEN);
+
+        let (pk, sk) = kem::generate_keypair_with(kem::Suite::MlKem1024).unwrap();
+        assert_eq!(pk.to_bytes().len(), KP_MLKEM1024_PUBLIC_KEY_LEN);
+        assert_eq!(sk.to_bytes().len(), KP_MLKEM1024_SECRET_KEY_LEN);
+        assert_eq!(
+            kem::seal(&pk, b"", b"").unwrap().len(),
+            KP_MLKEM1024_OVERHEAD
+        );
+        let (vk, ssk) = sig::generate_keypair_with(sig::Suite::MlDsa87).unwrap();
+        assert_eq!(vk.to_bytes().len(), KP_MLDSA87_VERIFYING_KEY_LEN);
+        assert_eq!(ssk.to_bytes().len(), KP_MLDSA87_SIGNING_KEY_LEN);
+        assert_eq!(
+            sig::sign(&ssk, b"").unwrap().len(),
+            KP_MLDSA87_SIGNATURE_LEN
+        );
     }
 }
