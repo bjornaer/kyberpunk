@@ -14,7 +14,12 @@ fn hex(v: &Value) -> Vec<u8> {
 
 #[test]
 fn v1_vectors_still_open_and_verify() {
-    let v: Value = serde_json::from_str(include_str!("vectors/kyberpunk-v1.json")).unwrap();
+    check(include_str!("vectors/kyberpunk-v1.json"));
+    check(include_str!("vectors/kyberpunk-v1-cnsa.json"));
+}
+
+fn check(json: &str) {
+    let v: Value = serde_json::from_str(json).unwrap();
     let k = &v["kem"];
     let sk = kem::SecretKey::from_bytes(&hex(&k["secret_key"])).unwrap();
     assert_eq!(sk.public_key().to_bytes(), hex(&k["public_key"]));
