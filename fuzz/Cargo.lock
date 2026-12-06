@@ -236,7 +236,7 @@ dependencies = [
 
 [[package]]
 name = "kyberpunk"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "aws-lc-rs",
  "zeroize",
@@ -253,7 +253,7 @@ dependencies = [
 
 [[package]]
 name = "kyberpunk-scan"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "data-encoding",
  "rustls",

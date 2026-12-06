@@ -1,6 +1,6 @@
 [package]
 name = "kyberpunk-scan"
-version = "0.2.0"
+version = "0.3.0"
 # The frozen surface is the CLI, JSON/SARIF output, rule IDs and exit codes,
 # not this crate's Rust API.
 publish = false
