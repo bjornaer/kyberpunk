@@ -70,6 +70,13 @@ pub const RULES: &[Rule] = &[
         why: "Whoever holds the matching private key uses a deprecated algorithm.",
         fix: "Find the owner of the key pair and migrate it (KP001 or KP002).",
     },
+    Rule {
+        id: "KP008",
+        name: "below-cnsa-2.0",
+        title: "Post-quantum, but below the CNSA 2.0 parameter sets (--policy cnsa-2.0 only)",
+        why: "CNSA 2.0 requires ML-KEM-1024 for key establishment and ML-DSA-87 for signatures in National Security Systems. ML-KEM-512/768, ML-DSA-44/65 and the hybrid X25519MLKEM768 resist quantum attacks but are not CNSA 2.0 algorithms. Under other policies these are informational (KP000).",
+        fix: "Use the CNSA 2.0 suites: kem.generate_keypair(suite=\"mlkem1024\") and sig.generate_keypair(suite=\"mldsa87\") (names per language in docs/FORMAT.md). Keys and certificates: reissue with ML-KEM-1024 / ML-DSA-87. TLS: ask your vendor for ML-KEM-1024 key exchange.",
+    },
 ];
 
 pub fn get(id: &str) -> Option<&'static Rule> {
@@ -87,6 +94,7 @@ impl Finding {
     pub fn rule(&self) -> &'static Rule {
         let id = match (self.priority(), self.kind) {
             (0, _) => "KP000",
+            _ if crate::cnsa::below(&self.algorithm) => "KP008",
             (_, "endpoint") => "KP004",
             (_, "private-key") => "KP005",
             (_, "certificate") => "KP006",

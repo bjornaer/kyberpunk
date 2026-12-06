@@ -3,6 +3,7 @@
 
 pub mod c;
 pub mod cbom;
+pub mod cnsa;
 pub mod files;
 pub mod fix;
 pub mod java;

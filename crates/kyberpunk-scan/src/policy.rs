@@ -33,6 +33,10 @@ pub struct Policy {
     pub signature: Deadline,
     #[serde(default)]
     pub overrides: Vec<Override>,
+    /// Also require the CNSA 2.0 parameter sets (ML-KEM-1024, ML-DSA-87): weaker
+    /// post-quantum assets become findings (KP008).
+    #[serde(default)]
+    pub cnsa_parameter_sets: bool,
 }
 
 pub const BUILT_IN: &[&str] = &[
@@ -62,6 +66,7 @@ impl Policy {
                 key_establishment: d("2030-12-31", Some("2035-12-31")),
                 signature: d("2030-12-31", Some("2035-12-31")),
                 overrides: Vec::new(),
+                cnsa_parameter_sets: false,
             }),
             // NIST IR 8547 Sec. 4 citing EO 14412 / OMB M-26-15: high value
             // assets and high impact systems adopt PQC for key establishment by
@@ -72,6 +77,7 @@ impl Policy {
                 key_establishment: d("2030-12-31", Some("2035-12-31")),
                 signature: d("2031-12-31", Some("2035-12-31")),
                 overrides: Vec::new(),
+                cnsa_parameter_sets: false,
             }),
             // BSI TR-02102-1 version 2026-01: classic key agreement alone "only
             // recommended until the end of 2031"; classic signatures "only
@@ -82,6 +88,7 @@ impl Policy {
                 key_establishment: d("2031-12-31", None),
                 signature: d("2035-12-31", None),
                 overrides: vec![Override { algorithm: "DSA".into(), deadline: d("2029-12-31", None) }],
+                cnsa_parameter_sets: false,
             }),
             // NSA CNSA 2.0 FAQ v2.2 (October 2026), "Timeframe", citing CNSSP 15:
             // "By December 31, 2030, all NSS equipment and services that cannot
@@ -93,6 +100,7 @@ impl Policy {
                 key_establishment: d("2030-12-31", Some("2031-12-31")),
                 signature: d("2031-12-31", Some("2031-12-31")),
                 overrides: Vec::new(),
+                cnsa_parameter_sets: true,
             }),
             path => {
                 let text = std::fs::read_to_string(path).map_err(|e| {
@@ -133,6 +141,8 @@ impl Policy {
         Some(match f.rule().id {
             "KP001" | "KP003" | "KP004" => self.key_establishment.clone(),
             "KP002" | "KP006" => self.signature.clone(),
+            "KP008" if f.algorithm.contains("KEM") => self.key_establishment.clone(),
+            "KP008" => self.signature.clone(),
             // Private and public keys can be used for either: take the earlier date.
             _ => std::cmp::min_by(
                 self.key_establishment.clone(),
