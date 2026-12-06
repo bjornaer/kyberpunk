@@ -6,6 +6,13 @@
 pub mod kem;
 pub mod sig;
 
+/// True when this build uses the AWS-LC-FIPS module (`--features fips`) and
+/// the module reports that it is in FIPS mode. Only FIPS-approved suites are
+/// usable then (`kem::Suite::fips_approved`, `sig::Suite::fips_approved`).
+pub fn fips() -> bool {
+    cfg!(feature = "fips") && aws_lc_rs::try_fips_mode().is_ok()
+}
+
 /// Opaque error: never says *why* an operation failed, to avoid oracles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Error;

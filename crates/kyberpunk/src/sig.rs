@@ -93,6 +93,12 @@ impl Suite {
         format::HEADER_LEN + p.sig_len + if p.ed25519 { ED_SIG_LEN } else { 0 }
     }
 
+    /// Every algorithm in the suite is FIPS-approved. True for both current
+    /// suites: ML-DSA (FIPS 204) and Ed25519 (FIPS 186-5).
+    pub fn fips_approved(self) -> bool {
+        true
+    }
+
     fn params(self) -> &'static Params {
         match self {
             Suite::MlDsa65Ed25519 => &COMPOSITE,
