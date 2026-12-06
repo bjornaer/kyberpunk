@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [semver](https://semver.org); before 1.0, minor versions may break the API. Wire formats are versioned separately ([FORMAT.md](docs/FORMAT.md)) and never change meaning.
 
-## Unreleased
+## 0.3.0 (2026-12-07)
 
 ### Library
 

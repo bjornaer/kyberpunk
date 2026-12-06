@@ -1,13 +1,13 @@
 [package]
 name = "kyberpunk-node"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
 description = "Node.js binding for the kyberpunk library (pre-audit)."
 
 [dependencies]
-kyberpunk = { version = "0.2.0", path = "../kyberpunk" }
+kyberpunk = { version = "0.3.0", path = "../kyberpunk" }
 napi = { version = "3.16.3", default-features = false, features = ["napi6"] }
 napi-derive = "3.7.2"
 

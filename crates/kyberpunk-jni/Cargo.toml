@@ -1,6 +1,6 @@
 [package]
 name = "kyberpunk-jni"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
@@ -8,7 +8,7 @@ description = "JNI layer for the kyberpunk Java (JCA) provider (pre-audit)."
 
 [dependencies]
 jni = "0.22.4"
-kyberpunk = { version = "0.2.0", path = "../kyberpunk" }
+kyberpunk = { version = "0.3.0", path = "../kyberpunk" }
 
 [lib]
 crate-type = ["cdylib"]
