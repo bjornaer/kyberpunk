@@ -6,11 +6,19 @@ use std::sync::OnceLock;
 use kyberpunk::sig;
 use libfuzzer_sys::fuzz_target;
 
-static VK: OnceLock<sig::VerifyingKey> = OnceLock::new();
+/// One verifying key per suite.
+static VKS: OnceLock<Vec<sig::VerifyingKey>> = OnceLock::new();
 
 fuzz_target!(|data: &[u8]| {
     let _ = sig::VerifyingKey::from_bytes(data);
     let _ = sig::SigningKey::from_bytes(data);
-    let vk = VK.get_or_init(|| sig::generate_keypair().unwrap().0);
-    assert!(sig::verify(vk, b"fuzz", data).is_err());
+    let vks = VKS.get_or_init(|| {
+        sig::Suite::ALL
+            .iter()
+            .map(|&s| sig::generate_keypair_with(s).unwrap().0)
+            .collect()
+    });
+    for vk in vks {
+        assert!(sig::verify(vk, b"fuzz", data).is_err());
+    }
 });
