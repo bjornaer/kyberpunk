@@ -32,6 +32,9 @@ RECIPES = {
     "Move private keys out of the repository into a secret store.",
     "KP006": "Track the expiry date; reissue with post-quantum or composite certificates when your CA supports them.",
     "KP007": "Find the owner of the key pair and migrate it (KP001 or KP002).",
+    "KP008": "CNSA 2.0 needs ML-KEM-1024 and ML-DSA-87. Python: kem.generate_keypair(suite='mlkem1024'), "
+    "sig.generate_keypair(suite='mldsa87'); seal/open/sign/verify are unchanged. Reissue keys and certificates "
+    "with ML-KEM-1024 / ML-DSA-87.",
     "KP000": "Nothing to do: post-quantum or hybrid already.",
 }
 

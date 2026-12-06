@@ -40,3 +40,21 @@ test('keys are typed', () => {
   assert.throws(() => sig.VerifyingKey.fromBytes(publicKey.toBytes()), /operation failed/);
   assert.throws(() => kem.seal(publicKey, 'a string'), TypeError);
 });
+
+test('CNSA 2.0 suites: ML-KEM-1024 and ML-DSA-87', () => {
+  const { publicKey, secretKey } = kem.generateKeypair({ suite: 'mlkem1024' });
+  assert.strictEqual(publicKey.suite, 'mlkem1024');
+  assert.strictEqual(kem.generateKeypair().publicKey.suite, 'x25519-mlkem768');
+  const ct = kem.seal(publicKey, Buffer.from('x'));
+  assert.strictEqual(ct.length, 1 + 4 + 1568 + 16);
+  assert.strictEqual(kem.open(secretKey, ct).toString(), 'x');
+  assert.strictEqual(kem.PublicKey.fromBytes(publicKey.toBytes()).suite, 'mlkem1024');
+  assert.throws(() => kem.generateKeypair({ suite: 'rsa' }), /unknown suite/);
+
+  const { verifyingKey, signingKey } = sig.generateKeypair({ suite: 'mldsa87' });
+  assert.strictEqual(verifyingKey.suite, 'mldsa87');
+  const s = sig.sign(signingKey, Buffer.from('m'));
+  assert.strictEqual(s.length, 4 + 4627);
+  sig.verify(verifyingKey, Buffer.from('m'), s);
+  assert.throws(() => sig.verify(sig.generateKeypair().verifyingKey, Buffer.from('m'), s), /operation failed/);
+});

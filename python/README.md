@@ -17,6 +17,10 @@ s = sig.sign(signing_key, b"message")
 sig.verify(vk, b"message", s)             # raises KyberpunkError if invalid
 ```
 
+CNSA 2.0 (US national security systems): `kem.generate_keypair(suite="mlkem1024")`
+(ML-KEM-1024, AES-256-GCM) and `sig.generate_keypair(suite="mldsa87")` (plain ML-DSA-87).
+`seal`, `open`, `sign` and `verify` read the suite from the key; `pk.suite` names it.
+
 Build from source: `cd python && maturin develop`, then
 `python -m unittest discover -s python/tests`.
 

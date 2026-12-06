@@ -165,10 +165,13 @@ fn scan(args: &[String]) -> ExitCode {
 
     let mut findings = Vec::new();
     for p in &paths {
-        walk(Path::new(p), &mut findings);
+        walk(Path::new(p), policy.cnsa_parameter_sets, &mut findings);
     }
     for h in &hosts {
         findings.extend(tls::probe(h));
+    }
+    if policy.cnsa_parameter_sets {
+        kyberpunk_scan::cnsa::apply(&mut findings);
     }
     for f in &mut findings {
         f.baseline = baseline.contains(&f.baseline_key());
@@ -463,7 +466,8 @@ fn explain(args: &[String]) -> ExitCode {
     }
 }
 
-fn walk(path: &Path, out: &mut Vec<Finding>) {
+/// `cnsa`: also inventory Kyberpunk default-suite key generation (KP008).
+fn walk(path: &Path, cnsa: bool, out: &mut Vec<Finding>) {
     let Ok(meta) = std::fs::symlink_metadata(path) else {
         eprintln!("warning: cannot read {}", path.display());
         return;
@@ -481,13 +485,16 @@ fn walk(path: &Path, out: &mut Vec<Finding>) {
         };
         let mut entries: Vec<_> = rd.flatten().map(|e| e.path()).collect();
         entries.sort();
-        entries.iter().for_each(|e| walk(e, out));
+        entries.iter().for_each(|e| walk(e, cnsa, out));
     } else if meta.is_file()
         && meta.len() <= MAX_FILE
         && let Ok(data) = std::fs::read(path)
     {
         out.extend(files::scan(path, &data));
         out.extend(source::scan(path, &data));
+        if cnsa {
+            out.extend(kyberpunk_scan::cnsa::scan(path, &data));
+        }
     }
 }
 

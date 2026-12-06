@@ -13,7 +13,8 @@ final class Native {
 
     private Native() {}
 
-    static native byte[] kemGenerate();
+    /** suite: index into kem::Suite::ALL (0 X25519MLKEM768, 1 MLKEM1024). */
+    static native byte[] kemGenerate(int suite);
 
     static native byte[] kemPublicKey(byte[] secretKey);
 
@@ -21,7 +22,8 @@ final class Native {
 
     static native byte[] kemOpen(byte[] secretKey, byte[] ciphertext, byte[] aad);
 
-    static native byte[] sigGenerate();
+    /** suite: index into sig::Suite::ALL (0 MLDSA65-Ed25519, 1 MLDSA87). */
+    static native byte[] sigGenerate(int suite);
 
     static native byte[] sigVerifyingKey(byte[] signingKey);
 

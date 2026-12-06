@@ -75,6 +75,33 @@ public final class ProviderTest {
         check(!verifier.verify(s), "wrong message");
         throwsA(InvalidKeyException.class, () -> signer.initSign(kp.getPrivate()), "KEM key used to sign");
 
+        // CNSA 2.0 suites: same API, other algorithm names, no mixing.
+        KeyPair kp2 = KeyPairGenerator.getInstance("MLKEM1024", "Kyberpunk").generateKeyPair();
+        Cipher enc2 = Cipher.getInstance("MLKEM1024", "Kyberpunk");
+        enc2.init(Cipher.ENCRYPT_MODE, kp2.getPublic());
+        byte[] ct2 = enc2.doFinal(msg);
+        check(ct2.length == msg.length + 1588, "ML-KEM-1024 ciphertext length");
+        Cipher dec2 = Cipher.getInstance("MLKEM1024", "Kyberpunk");
+        dec2.init(Cipher.DECRYPT_MODE, kp2.getPrivate());
+        check(Arrays.equals(dec2.doFinal(ct2), msg), "ML-KEM-1024 round trip");
+        throwsA(InvalidKeyException.class, () -> enc2.init(Cipher.ENCRYPT_MODE, kp.getPublic()), "768 key in 1024 cipher");
+        KeyFactory kf2 = KeyFactory.getInstance("MLKEM1024", "Kyberpunk");
+        kf2.generatePrivate(new KyberpunkKeySpec(kp2.getPrivate().getEncoded()));
+        throwsA(java.security.spec.InvalidKeySpecException.class,
+            () -> kf.generatePrivate(new KyberpunkKeySpec(kp2.getPrivate().getEncoded())), "1024 key in 768 factory");
+
+        KeyPair sp2 = KeyPairGenerator.getInstance("MLDSA87", "Kyberpunk").generateKeyPair();
+        Signature signer2 = Signature.getInstance("MLDSA87", "Kyberpunk");
+        signer2.initSign(sp2.getPrivate());
+        signer2.update(msg);
+        byte[] s2 = signer2.sign();
+        check(s2.length == 4631, "ML-DSA-87 signature length");
+        Signature verifier2 = Signature.getInstance("MLDSA87", "Kyberpunk");
+        verifier2.initVerify(sp2.getPublic());
+        verifier2.update(msg);
+        check(verifier2.verify(s2), "ML-DSA-87 valid signature");
+        throwsA(InvalidKeyException.class, () -> verifier2.initVerify(sp.getPublic()), "65 key in 87 verifier");
+
         ((KpPrivateKey) kp.getPrivate()).destroy();
         check(kp.getPrivate().isDestroyed(), "destroy");
         System.out.println("jca provider ok");

@@ -1,4 +1,4 @@
-"""Hybrid public-key encryption (X25519 + ML-KEM-768, ChaCha20-Poly1305).
+"""Public-key encryption: X25519 + ML-KEM-768 (default) or ML-KEM-1024 (CNSA 2.0).
 
 Replaces RSA-OAEP and ECIES. `seal(public_key, plaintext, *, aad=b"")` and
 `open(secret_key, ciphertext, *, aad=b"")`; `open` raises `KyberpunkError` if

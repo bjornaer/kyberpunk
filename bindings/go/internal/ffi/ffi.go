@@ -27,6 +27,13 @@ const (
 	SigVerifyingKeyLen = C.KP_SIG_VERIFYING_KEY_LEN
 	SigSigningKeyLen   = C.KP_SIG_SIGNING_KEY_LEN
 	SigSignatureLen    = C.KP_SIG_SIGNATURE_LEN
+
+	MLKEM1024PublicKeyLen  = C.KP_MLKEM1024_PUBLIC_KEY_LEN
+	MLKEM1024SecretKeyLen  = C.KP_MLKEM1024_SECRET_KEY_LEN
+	MLKEM1024Overhead      = C.KP_MLKEM1024_OVERHEAD
+	MLDSA87VerifyingKeyLen = C.KP_MLDSA87_VERIFYING_KEY_LEN
+	MLDSA87SigningKeyLen   = C.KP_MLDSA87_SIGNING_KEY_LEN
+	MLDSA87SignatureLen    = C.KP_MLDSA87_SIGNATURE_LEN
 )
 
 func ptr(b []byte) *C.uint8_t {
@@ -48,19 +55,26 @@ func KemGenerate() (pk, sk []byte, err error) {
 	return pk, sk, check(C.kp_kem_generate_keypair(ptr(pk), ptr(sk)))
 }
 
+func KemGenerateMLKEM1024() (pk, sk []byte, err error) {
+	pk, sk = make([]byte, MLKEM1024PublicKeyLen), make([]byte, MLKEM1024SecretKeyLen)
+	return pk, sk, check(C.kp_kem_generate_keypair_mlkem1024(ptr(pk), ptr(sk)))
+}
+
+// KemSeal sizes the output for the larger overhead; the key's suite decides.
 func KemSeal(pk, pt, aad []byte) ([]byte, error) {
-	out := make([]byte, len(pt)+KemOverhead)
+	out := make([]byte, len(pt)+max(KemOverhead, MLKEM1024Overhead))
 	var n C.size_t
 	rc := C.kp_kem_seal(ptr(pk), C.size_t(len(pk)), ptr(pt), C.size_t(len(pt)),
 		ptr(aad), C.size_t(len(aad)), ptr(out), C.size_t(len(out)), &n)
 	return out[:n], check(rc)
 }
 
+// KemOpen: the smaller overhead bounds the plaintext for either suite.
 func KemOpen(sk, ct, aad []byte) ([]byte, error) {
-	if len(ct) < KemOverhead {
+	if len(ct) < min(KemOverhead, MLKEM1024Overhead) {
 		return nil, ErrFailed
 	}
-	out := make([]byte, len(ct)-KemOverhead)
+	out := make([]byte, len(ct)-min(KemOverhead, MLKEM1024Overhead))
 	var n C.size_t
 	rc := C.kp_kem_open(ptr(sk), C.size_t(len(sk)), ptr(ct), C.size_t(len(ct)),
 		ptr(aad), C.size_t(len(aad)), ptr(out), C.size_t(len(out)), &n)
@@ -75,8 +89,13 @@ func SigGenerate() (vk, sk []byte, err error) {
 	return vk, sk, check(C.kp_sig_generate_keypair(ptr(vk), ptr(sk)))
 }
 
+func SigGenerateMLDSA87() (vk, sk []byte, err error) {
+	vk, sk = make([]byte, MLDSA87VerifyingKeyLen), make([]byte, MLDSA87SigningKeyLen)
+	return vk, sk, check(C.kp_sig_generate_keypair_mldsa87(ptr(vk), ptr(sk)))
+}
+
 func SigSign(sk, msg []byte) ([]byte, error) {
-	out := make([]byte, SigSignatureLen)
+	out := make([]byte, max(SigSignatureLen, MLDSA87SignatureLen))
 	var n C.size_t
 	rc := C.kp_sig_sign(ptr(sk), C.size_t(len(sk)), ptr(msg), C.size_t(len(msg)),
 		ptr(out), C.size_t(len(out)), &n)

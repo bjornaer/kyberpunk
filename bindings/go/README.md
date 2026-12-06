@@ -20,6 +20,8 @@ s, err := sig.Sign(ssk, body)
 err = sig.Verify(vk, body, s) // nil only if valid
 ```
 
+CNSA 2.0 (US national security systems): `kem.GenerateKeypairMLKEM1024()` (ML-KEM-1024, AES-256-GCM) and `sig.GenerateKeypairMLDSA87()` (plain ML-DSA-87). `Seal`, `Open`, `Sign` and `Verify` read the suite from the key.
+
 Keys: `Bytes()` and `ParsePublicKey` / `ParseSecretKey` / `ParseVerifyingKey` / `ParseSigningKey`; the bytes are the library's versioned format, shared with Rust and Python.
 
 ## Build

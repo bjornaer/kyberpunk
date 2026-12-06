@@ -41,7 +41,8 @@ final class KeyFactories {
 
         @Override protected PrivateKey engineGeneratePrivate(KeySpec spec) throws InvalidKeySpecException {
             byte[] b = encoded(spec);
-            if (publicOf(b) == null) throw new InvalidKeySpecException("not a " + alg + " private key");
+            // Private-key id is the public-key id + 1 (docs/FORMAT.md).
+            if (b.length < 4 || b[3] != id + 1 || publicOf(b) == null) throw new InvalidKeySpecException("not a " + alg + " private key");
             return new KpPrivateKey(alg, b);
         }
 
@@ -63,8 +64,18 @@ final class KeyFactories {
         @Override byte[] publicOf(byte[] sk) { return Native.kemPublicKey(sk); }
     }
 
+    public static final class Kem1024 extends Base {
+        public Kem1024() { super(KyberpunkProvider.KEM_CNSA, (byte) 0x04, 1572); }
+        @Override byte[] publicOf(byte[] sk) { return Native.kemPublicKey(sk); }
+    }
+
     public static final class Sig extends Base {
         public Sig() { super(KyberpunkProvider.SIG, (byte) 0x11, 1988); }
+        @Override byte[] publicOf(byte[] sk) { return Native.sigVerifyingKey(sk); }
+    }
+
+    public static final class Sig87 extends Base {
+        public Sig87() { super(KyberpunkProvider.SIG_CNSA, (byte) 0x14, 2596); }
         @Override byte[] publicOf(byte[] sk) { return Native.sigVerifyingKey(sk); }
     }
 }

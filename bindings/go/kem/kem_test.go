@@ -52,3 +52,29 @@ func TestKeysRoundTrip(t *testing.T) {
 		t.Fatal("short key accepted")
 	}
 }
+
+func TestMLKEM1024(t *testing.T) {
+	pk, sk, err := kem.GenerateKeypairMLKEM1024()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sk.Wipe()
+	ct, err := kem.Seal(pk, []byte("x"), nil)
+	if err != nil || len(ct) != 1+kem.OverheadMLKEM1024 {
+		t.Fatalf("seal: %d %v", len(ct), err)
+	}
+	if pt, err := kem.Open(sk, ct, nil); err != nil || string(pt) != "x" {
+		t.Fatalf("open: %q %v", pt, err)
+	}
+	pk2, err := kem.ParsePublicKey(pk.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := kem.Seal(pk2, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	_, other, _ := kem.GenerateKeypair()
+	if _, err := kem.Open(other, ct, nil); !errors.Is(err, kem.ErrFailed) {
+		t.Fatalf("wrong suite: %v", err)
+	}
+}

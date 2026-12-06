@@ -2,6 +2,17 @@
 
 All notable changes. Versions follow [semver](https://semver.org); before 1.0, minor versions may break the API. Wire formats are versioned separately ([FORMAT.md](docs/FORMAT.md)) and never change meaning.
 
+## Unreleased
+
+### Library
+
+- CNSA 2.0 parameter sets: ML-KEM-1024 with a SHA-384 key derivation and AES-256-GCM, and plain ML-DSA-87, as new suites with new format IDs (0x04-0x06, 0x14-0x16). Chosen at key generation in every binding (Rust `generate_keypair_with`, Python `suite=`, Node `{ suite }`, Go `GenerateKeypairMLKEM1024` / `GenerateKeypairMLDSA87`, C `kp_*_generate_keypair_mlkem1024` / `_mldsa87`, Java `MLKEM1024` / `MLDSA87`). `seal`, `open`, `sign` and `verify` read the suite from the key. Default suites and existing format IDs are unchanged.
+- ML-DSA-87 signatures are plain FIPS 204 after the 4-byte header and verify in OpenSSL; NIST ACVP vectors and OpenSSL interop tests cover both new suites.
+
+### Scanner
+
+- Rule KP008, only with `--policy cnsa-2.0`: post-quantum assets below ML-KEM-1024 / ML-DSA-87 (ML-KEM-512/768 and ML-DSA-44/65 keys and certificates, endpoints that negotiate X25519MLKEM768, Kyberpunk default-suite key generation in code). Custom policies opt in with `cnsa_parameter_sets: true`.
+
 ## 0.1.0 (2026-12-04)
 
 First release. Pre-audit: use the scanner freely; treat the library as pre-production until the external audit planned before 1.0.

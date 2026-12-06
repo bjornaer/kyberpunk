@@ -304,3 +304,52 @@ fn rust() {
     want.sort();
     assert_eq!(got, want);
 }
+
+/// KP008: under CNSA 2.0, post-quantum keys and Kyberpunk default-suite key
+/// generation below ML-KEM-1024 / ML-DSA-87 are findings; elsewhere they are not.
+#[test]
+fn cnsa_parameter_sets() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/cnsa");
+    let run = |extra: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_kyberpunk"))
+            .args(["scan", dir, "--json"])
+            .args(extra)
+            .output()
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        let mut got: Vec<String> = v["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| {
+                let loc = f["location"].as_str().unwrap().rsplit('/').next().unwrap();
+                format!("{} {loc}:{}", f["rule"].as_str().unwrap(), f["line"])
+            })
+            .collect();
+        got.sort();
+        (out.status.code(), got)
+    };
+    assert_eq!(
+        run(&["--policy", "cnsa-2.0"]),
+        (
+            Some(1),
+            vec![
+                "KP000 mldsa87.pem:null".to_owned(),
+                "KP008 app.py:3".into(),
+                "KP008 app.py:4".into(),
+                "KP008 main.go:9".into(),
+                "KP008 mldsa65.pem:null".into(),
+            ]
+        )
+    );
+    assert_eq!(
+        run(&[]),
+        (
+            Some(0),
+            vec![
+                "KP000 mldsa65.pem:null".to_owned(),
+                "KP000 mldsa87.pem:null".into(),
+            ]
+        )
+    );
+}

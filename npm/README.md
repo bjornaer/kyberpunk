@@ -20,6 +20,8 @@ const s = sig.sign(signingKey, body);
 sig.verify(verifyingKey, body, s); // throws if invalid
 ```
 
+CNSA 2.0 (US national security systems): `kem.generateKeypair({ suite: 'mlkem1024' })` (ML-KEM-1024, AES-256-GCM) and `sig.generateKeypair({ suite: 'mldsa87' })` (plain ML-DSA-87). `seal`, `open`, `sign` and `verify` read the suite from the key; `publicKey.suite` names it.
+
 Keys are classes (`kem.PublicKey`, `kem.SecretKey`, `sig.VerifyingKey`, `sig.SigningKey`) with `toBytes()` / `fromBytes()`. TypeScript types included.
 
 Prebuilt for linux-x64 and linux-arm64 (glibc 2.28 or later), darwin-x64, darwin-arm64 and win32-x64, Node.js 20 or later. Formats: https://github.com/bjornaer/kyberpunk/blob/main/docs/FORMAT.md. Licence: Apache-2.0.

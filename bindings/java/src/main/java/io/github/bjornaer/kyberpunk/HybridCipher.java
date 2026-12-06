@@ -17,12 +17,26 @@ import javax.crypto.NoSuchPaddingException;
 import javax.crypto.ShortBufferException;
 
 /**
- * Cipher "X25519MLKEM768": ENCRYPT_MODE with the public key, DECRYPT_MODE with
+ * Cipher "X25519MLKEM768" (and "MLKEM1024", the CNSA 2.0 suite, via
+ * {@link MlKem1024}): ENCRYPT_MODE with the public key, DECRYPT_MODE with
  * the private key; {@code updateAAD} binds context. One message per
  * doFinal; each encryption uses fresh encapsulations, so there is no IV or nonce.
  */
-public final class HybridCipher extends CipherSpi {
-    static final int OVERHEAD = 1140;
+public class HybridCipher extends CipherSpi {
+    /** ML-KEM-1024 + AES-256-GCM. */
+    public static final class MlKem1024 extends HybridCipher {
+        public MlKem1024() { super(KyberpunkProvider.KEM_CNSA, 1588); }
+    }
+
+    private final String alg;
+    private final int overhead;
+
+    public HybridCipher() { this(KyberpunkProvider.KEM, 1140); }
+
+    HybridCipher(String alg, int overhead) {
+        this.alg = alg;
+        this.overhead = overhead;
+    }
 
     private int mode;
     private byte[] key;
@@ -43,11 +57,11 @@ public final class HybridCipher extends CipherSpi {
 
     @Override protected int engineGetOutputSize(int inputLen) {
         int n = data.size() + inputLen;
-        return mode == Cipher.ENCRYPT_MODE ? n + OVERHEAD : Math.max(0, n - OVERHEAD);
+        return mode == Cipher.ENCRYPT_MODE ? n + overhead : Math.max(0, n - overhead);
     }
 
     @Override protected void engineInit(int opmode, Key k, SecureRandom random) throws InvalidKeyException {
-        if (!KyberpunkProvider.KEM.equals(k.getAlgorithm())) throw new InvalidKeyException("need an " + KyberpunkProvider.KEM + " key");
+        if (!alg.equals(k.getAlgorithm())) throw new InvalidKeyException("need an " + alg + " key");
         if (opmode == Cipher.ENCRYPT_MODE && k instanceof KpPublicKey p) {
             key = p.raw();
         } else if (opmode == Cipher.DECRYPT_MODE && k instanceof KpPrivateKey s) {

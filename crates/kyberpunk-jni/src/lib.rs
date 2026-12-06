@@ -6,7 +6,7 @@
 
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JByteArray, JClass};
-use jni::sys::jboolean;
+use jni::sys::{jboolean, jint};
 use jni::{Env, EnvUnowned};
 use kyberpunk::{kem, sig};
 
@@ -23,10 +23,17 @@ fn out<'l>(env: &mut Env<'l>, r: Result<Vec<u8>, kyberpunk::Error>) -> JResult<J
 pub extern "system" fn Java_io_github_bjornaer_kyberpunk_Native_kemGenerate<'c>(
     mut unowned_env: EnvUnowned<'c>,
     _class: JClass<'c>,
+    suite: jint,
 ) -> JByteArray<'c> {
     unowned_env
         .with_env(|env| {
-            let r = kem::generate_keypair().map(|(_, sk)| sk.to_bytes().to_vec());
+            // Index into kem::Suite::ALL: 0 hybrid ML-KEM-768, 1 ML-KEM-1024.
+            let r = usize::try_from(suite)
+                .ok()
+                .and_then(|i| kem::Suite::ALL.get(i).copied())
+                .ok_or(kyberpunk::Error)
+                .and_then(kem::generate_keypair_with)
+                .map(|(_, sk)| sk.to_bytes().to_vec());
             out(env, r)
         })
         .resolve::<ThrowRuntimeExAndDefault>()
@@ -93,10 +100,17 @@ pub extern "system" fn Java_io_github_bjornaer_kyberpunk_Native_kemOpen<'c>(
 pub extern "system" fn Java_io_github_bjornaer_kyberpunk_Native_sigGenerate<'c>(
     mut unowned_env: EnvUnowned<'c>,
     _class: JClass<'c>,
+    suite: jint,
 ) -> JByteArray<'c> {
     unowned_env
         .with_env(|env| {
-            let r = sig::generate_keypair().map(|(_, sk)| sk.to_bytes().to_vec());
+            // Index into sig::Suite::ALL: 0 ML-DSA-65 + Ed25519, 1 ML-DSA-87.
+            let r = usize::try_from(suite)
+                .ok()
+                .and_then(|i| sig::Suite::ALL.get(i).copied())
+                .ok_or(kyberpunk::Error)
+                .and_then(sig::generate_keypair_with)
+                .map(|(_, sk)| sk.to_bytes().to_vec());
             out(env, r)
         })
         .resolve::<ThrowRuntimeExAndDefault>()

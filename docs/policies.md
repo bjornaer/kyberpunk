@@ -16,19 +16,22 @@ Key exchange and encryption (rules KP001, KP003, KP004) and signatures (KP002, K
 | `nist-ir-8547` (default) | migrate by 2030-12-31, disallowed after 2035-12-31 | migrate by 2030-12-31, disallowed after 2035-12-31 | NIST IR 8547 (final, October 2026), Tables 2 and 4: ECDSA, EdDSA, RSA, finite-field and elliptic-curve DH/MQV "Deprecated after 2030, Disallowed after 2035" |
 | `nist-ir-8547-federal` | 2030-12-31 | 2031-12-31 | NIST IR 8547 Sec. 4, citing EO 14412 and OMB M-26-15: high value assets and high impact systems adopt PQC for key establishment by December 31, 2030, and for digital signatures by December 31, 2031 |
 | `bsi-tr-02102-1` | 2031-12-31 | 2035-12-31 (DSA: 2029-12-31) | BSI TR-02102-1 version 2026-01: classical key agreement alone "only recommended until the end of 2031" (end of 2030 for very high protection requirements), classical signatures "only recommended until the end of 2035", DSA "only recommended until 2029" |
-
 | `cnsa-2.0` | migrate by 2030-12-31, disallowed after 2031-12-31 | migrate by 2031-12-31, disallowed after 2031-12-31 | NSA CNSA 2.0 and Quantum Computing FAQ, version 2.2 (October 2026), Timeframe, citing CNSSP 15: "By December 31, 2030, all NSS equipment and services that cannot support CNSA 2.0 must be phased out", which is also when NSA expects encryption to be "broadly QR by default"; "By December 31, 2031, CNSA 2.0 algorithms are mandated for use" |
 
-### CNSA 2.0: deadlines, not compliance
+### CNSA 2.0: parameter sets, and what is still not covered
 
-The `cnsa-2.0` profile only attaches CNSSP 15 dates to quantum-vulnerable findings. Removing every finding does not make a system CNSA 2.0 compliant:
+CNSA 2.0 requires ML-KEM-1024 and ML-DSA-87 at all classification levels. Under `--policy cnsa-2.0` the scanner therefore also reports post-quantum assets below those parameter sets as rule KP008, with the same deadlines: ML-KEM-512/768 and ML-DSA-44/65 keys and certificates, endpoints that negotiate X25519MLKEM768, and key generation with Kyberpunk's default (hybrid) suites in code. Under every other policy these stay informational (KP000).
 
-- CNSA 2.0 requires ML-KEM-1024 and ML-DSA-87 at all classification levels. Kyberpunk's library uses ML-KEM-768 and ML-DSA-65, and `kyberpunk fix` adds X25519MLKEM768 to TLS; neither meets CNSA 2.0.
-- NSA does not require hybrids and counts a hybrid as compliant only where it has published guidance for that protocol (the FAQ's example is IKEv2). Kyberpunk's hybrid formats are not among them.
+The library offers the CNSA 2.0 parameter sets as separate suites: ML-KEM-1024 with a SHA-384 key derivation and AES-256-GCM, and plain ML-DSA-87 (Python `suite="mlkem1024"` / `suite="mldsa87"`; other languages in their READMEs; formats in [FORMAT.md](FORMAT.md)). They use only CNSA 2.0 algorithms. Removing every finding still does not make a system CNSA 2.0 compliant:
+
+- NSA counts a system as compliant only when it uses CNSA 2.0 algorithms in an NSA-approved manner, for example in a product validated against a NIAP Protection Profile. Kyberpunk is not validated.
+- `kyberpunk fix` adds X25519MLKEM768 to TLS group lists, which is not a CNSA 2.0 key exchange, and the scanner does not yet flag TLS configurations that list it (only endpoints that negotiate it).
+- NSA does not require hybrids and counts a hybrid as compliant only where it has published guidance for that protocol (the FAQ's example is IKEv2). Kyberpunk's hybrid default suites are not among them; its CNSA suites are not hybrids.
+- SLH-DSA keys are not CNSA 2.0 algorithms either; the scanner lists them as informational under every policy.
 - Before 2030, CNSSP 15 already expects P-384 or RSA with at least a 3072-bit modulus; the profile does not flag P-256 or RSA-2048 separately.
 - The FAQ also says new NSS acquisitions must support CNSA 2.0 from January 1, 2027. That applies to purchasing, not to code, so it is not a finding deadline.
 
-Planned: an option for ML-KEM-1024 and ML-DSA-87 in the library, and a check that flags parameter sets below CNSA 2.0.
+Planned: KP008 for TLS configurations that list X25519MLKEM768, and an ML-KEM-1024 option in `kyberpunk fix`.
 
 ## Custom profiles
 
@@ -45,6 +48,7 @@ signature:
 overrides:
   - algorithm: Ed25519   # applies when the finding's algorithm starts with this
     migrate_by: 2030-12-31
+cnsa_parameter_sets: false  # true: also report post-quantum assets below CNSA 2.0 (KP008)
 ```
 
 Dates must be `YYYY-MM-DD`. An invalid file is a usage error (exit code 2) that says what is wrong.

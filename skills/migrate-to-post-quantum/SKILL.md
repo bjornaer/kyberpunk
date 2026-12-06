@@ -18,12 +18,12 @@ cryptography itself, and neither should you.
 1. **Scan.** Run `kyberpunk scan --json .` from the repository root. Exit code
    1 means quantum-vulnerable findings, 0 means none, 2 is a usage error
    (read stderr; it says what to do), 3 an internal error.
-2. **Read the findings.** Each has `id`, `rule` (KP000-KP007), `priority`
+2. **Read the findings.** Each has `id`, `rule` (KP000-KP008), `priority`
    (1 most urgent), `kind`, `algorithm`, `location`, `line`, `detail`.
    Work in priority order: P1, then P2, then P3. Each vulnerable finding has
    a `deadline` and a `fix`; ask which policy applies (`--policy
    nist-ir-8547`, `nist-ir-8547-federal`, `bsi-tr-02102-1`, `cnsa-2.0` or a YAML file;
-   `cnsa-2.0` gives deadlines only, since CNSA 2.0 needs ML-KEM-1024/ML-DSA-87).
+   `cnsa-2.0` also reports ML-KEM-768/ML-DSA-65 and hybrids as KP008).
    If the repo has a `kyberpunk.yaml`, each finding also has a `risk.score`;
    fix higher scores first within a priority. Schema:
    [references/json-output.md](references/json-output.md).
@@ -36,6 +36,7 @@ cryptography itself, and neither should you.
    - KP004 (endpoint without hybrid TLS) -> upgrade the TLS stack (OpenSSL 3.5+, Go 1.24+)
    - KP005 (private key file) -> migrate the code that uses it, then retire the key and move keys out of the repo
    - KP006/KP007 (certificates, public keys) -> track expiry; replace at renewal
+   - KP008 (`--policy cnsa-2.0` only: post-quantum below ML-KEM-1024/ML-DSA-87) -> generate keys with the CNSA suite (`suite="mlkem1024"` / `suite="mldsa87"`); seal/open/sign/verify stay the same
 5. **Verify.** Run the project's tests, then `kyberpunk scan --json .` again.
    The finding you fixed must be gone and no new ones may appear.
 6. **Prevent regressions.** Offer a CI check with a baseline:

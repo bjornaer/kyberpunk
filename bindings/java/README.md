@@ -8,6 +8,8 @@ A JCA provider named `Kyberpunk`, backed by the kyberpunk library through JNI. U
 | --- | --- | --- |
 | `X25519MLKEM768` | KeyPairGenerator, KeyFactory, Cipher | `RSA/ECB/OAEP...`, ECIES |
 | `MLDSA65-Ed25519` | KeyPairGenerator, KeyFactory, Signature | `SHA256withRSA`, `SHA256withECDSA`, `Ed25519` |
+| `MLKEM1024` | KeyPairGenerator, KeyFactory, Cipher | the same, with the CNSA 2.0 parameter set (ML-KEM-1024, AES-256-GCM) |
+| `MLDSA87` | KeyPairGenerator, KeyFactory, Signature | the same, with the CNSA 2.0 parameter set (plain ML-DSA-87) |
 
 ```java
 Security.addProvider(new KyberpunkProvider());

@@ -1,77 +1,202 @@
-//! Hybrid public-key encryption: X25519 + ML-KEM-768, then ChaCha20-Poly1305.
+//! Public-key encryption. Two suites, picked at key generation; keys,
+//! ciphertexts and `seal`/`open` carry the suite in their format id.
 //!
-//! Replaces RSA-OAEP and ECIES. The shared secret is the X-Wing combiner
-//! `SHA3-256(ss_mlkem || ss_x25519 || ct_x25519 || pk_x25519 || LABEL)` with our
-//! own label (keys are not generated from an X-Wing seed, so this is not wire
-//! compatible with X-Wing). Each `seal` makes fresh encapsulations, so the AEAD
-//! key is single-use and a fixed zero nonce is safe.
+//! - `X25519MlKem768` (default): X25519 + ML-KEM-768, then ChaCha20-Poly1305.
+//!   The shared secret is the X-Wing combiner
+//!   `SHA3-256(ss_mlkem || ss_x25519 || ct_x25519 || pk_x25519 || LABEL)` with
+//!   our own label (keys are not generated from an X-Wing seed, so this is not
+//!   wire compatible with X-Wing).
+//! - `MlKem1024`: ML-KEM-1024 alone, a SHA-384 one-step KDF (SP 800-56C) and
+//!   AES-256-GCM: only CNSA 2.0 algorithms.
+//!
+//! Replaces RSA-OAEP and ECIES. Each `seal` makes fresh encapsulations, so the
+//! AEAD key is single-use and a fixed zero nonce is safe.
 
-use aws_lc_rs::aead::{Aad, CHACHA20_POLY1305, LessSafeKey, Nonce, UnboundKey};
+use aws_lc_rs::aead::{
+    AES_256_GCM, Aad, Algorithm as Aead, CHACHA20_POLY1305, LessSafeKey, Nonce, UnboundKey,
+};
 use aws_lc_rs::agreement::{self, PrivateKey, UnparsedPublicKey, X25519};
-use aws_lc_rs::digest::{SHA3_256, digest};
+use aws_lc_rs::digest::{SHA3_256, SHA384, digest};
 use aws_lc_rs::encoding::{AsBigEndian, Curve25519SeedBin};
-use aws_lc_rs::kem::{Ciphertext, DecapsulationKey, EncapsulationKey, ML_KEM_768};
+use aws_lc_rs::kem::{
+    Algorithm, AlgorithmId, Ciphertext, DecapsulationKey, EncapsulationKey, ML_KEM_768, ML_KEM_1024,
+};
 use zeroize::Zeroizing;
 
 use crate::{Error, format};
 
-const ID_PUBLIC: u8 = 0x01;
-const ID_SECRET: u8 = 0x02;
-const ID_CIPHERTEXT: u8 = 0x03;
-const LABEL: &[u8] = b"kyberpunk/v1/x25519-mlkem768";
-
 const X_LEN: usize = 32;
-const MLKEM_PK_LEN: usize = 1184;
-const MLKEM_SK_LEN: usize = 2400;
-const MLKEM_CT_LEN: usize = 1088;
 const TAG_LEN: usize = 16;
 
+/// Algorithm suite of a key pair.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Suite {
+    /// X25519 + ML-KEM-768, ChaCha20-Poly1305. The default.
+    X25519MlKem768,
+    /// ML-KEM-1024, SHA-384, AES-256-GCM: the CNSA 2.0 parameter set.
+    MlKem1024,
+}
+
+struct Params {
+    id_public: u8,
+    id_secret: u8,
+    id_ciphertext: u8,
+    label: &'static [u8],
+    mlkem: &'static Algorithm<AlgorithmId>,
+    pk_len: usize,
+    sk_len: usize,
+    ct_len: usize,
+    x25519: bool,
+    aead: &'static Aead,
+}
+
+const HYBRID: Params = Params {
+    id_public: 0x01,
+    id_secret: 0x02,
+    id_ciphertext: 0x03,
+    label: b"kyberpunk/v1/x25519-mlkem768",
+    mlkem: &ML_KEM_768,
+    pk_len: 1184,
+    sk_len: 2400,
+    ct_len: 1088,
+    x25519: true,
+    aead: &CHACHA20_POLY1305,
+};
+
+const CNSA: Params = Params {
+    id_public: 0x04,
+    id_secret: 0x05,
+    id_ciphertext: 0x06,
+    label: b"kyberpunk/v1/mlkem1024",
+    mlkem: &ML_KEM_1024,
+    pk_len: 1568,
+    sk_len: 3168,
+    ct_len: 1568,
+    x25519: false,
+    aead: &AES_256_GCM,
+};
+
+impl Suite {
+    pub const ALL: [Suite; 2] = [Suite::X25519MlKem768, Suite::MlKem1024];
+
+    /// Stable name, as used by the bindings: `x25519-mlkem768`, `mlkem1024`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Suite::X25519MlKem768 => "x25519-mlkem768",
+            Suite::MlKem1024 => "mlkem1024",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Suite> {
+        Suite::ALL.into_iter().find(|s| s.name() == name)
+    }
+
+    /// Ciphertext length minus plaintext length.
+    pub fn overhead(self) -> usize {
+        let p = self.params();
+        format::HEADER_LEN + if p.x25519 { X_LEN } else { 0 } + p.ct_len + TAG_LEN
+    }
+
+    fn params(self) -> &'static Params {
+        match self {
+            Suite::X25519MlKem768 => &HYBRID,
+            Suite::MlKem1024 => &CNSA,
+        }
+    }
+
+    /// The suite whose `id` field matches the header of `bytes`.
+    fn of(bytes: &[u8], id: fn(&Params) -> u8) -> Result<Suite, Error> {
+        let got = *bytes.get(format::HEADER_LEN - 1).ok_or(Error)?;
+        Suite::ALL
+            .into_iter()
+            .find(|s| id(s.params()) == got)
+            .ok_or(Error)
+    }
+}
+
 pub struct PublicKey {
-    x: [u8; X_LEN],
+    suite: Suite,
+    x: Option<[u8; X_LEN]>,
     mlkem: EncapsulationKey,
 }
 
 /// Secret material is held by aws-lc-rs, which wipes it on drop.
 pub struct SecretKey {
-    x: PrivateKey,
+    x: Option<PrivateKey>,
     mlkem: DecapsulationKey,
     public: PublicKey,
 }
 
+/// A key pair of the default suite, X25519 + ML-KEM-768.
 pub fn generate_keypair() -> Result<(PublicKey, SecretKey), Error> {
-    let x = PrivateKey::generate(&X25519)?;
-    let mlkem = DecapsulationKey::generate(&ML_KEM_768)?;
-    let public = PublicKey::from_parts(&x, &mlkem)?;
-    let pk = PublicKey::from_parts(&x, &mlkem)?;
+    generate_keypair_with(Suite::X25519MlKem768)
+}
+
+pub fn generate_keypair_with(suite: Suite) -> Result<(PublicKey, SecretKey), Error> {
+    let p = suite.params();
+    let x = p
+        .x25519
+        .then(|| PrivateKey::generate(&X25519))
+        .transpose()?;
+    let mlkem = DecapsulationKey::generate(p.mlkem)?;
+    let public = PublicKey::from_parts(suite, x.as_ref(), &mlkem)?;
+    let pk = PublicKey::from_parts(suite, x.as_ref(), &mlkem)?;
     Ok((pk, SecretKey { x, mlkem, public }))
 }
 
+fn x_public(x: &PrivateKey) -> Result<[u8; X_LEN], Error> {
+    x.compute_public_key()?
+        .as_ref()
+        .try_into()
+        .map_err(|_| Error)
+}
+
 impl PublicKey {
-    fn from_parts(x: &PrivateKey, mlkem: &DecapsulationKey) -> Result<Self, Error> {
-        let xp = x.compute_public_key()?;
+    fn from_parts(
+        suite: Suite,
+        x: Option<&PrivateKey>,
+        mlkem: &DecapsulationKey,
+    ) -> Result<Self, Error> {
         Ok(Self {
-            x: xp.as_ref().try_into().map_err(|_| Error)?,
+            suite,
+            x: x.map(x_public).transpose()?,
             mlkem: mlkem.encapsulation_key()?,
         })
     }
 
+    pub fn suite(&self) -> Suite {
+        self.suite
+    }
+
     pub fn to_bytes(&self) -> Vec<u8> {
         let mlkem = self.mlkem.key_bytes().expect("ML-KEM key export");
-        [&format::header(ID_PUBLIC)[..], &self.x, mlkem.as_ref()].concat()
+        let x: &[u8] = self.x.as_ref().map_or(&[], |x| x);
+        [
+            &format::header(self.suite.params().id_public)[..],
+            x,
+            mlkem.as_ref(),
+        ]
+        .concat()
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
-        let body = format::body(bytes, ID_PUBLIC)?;
-        if body.len() != X_LEN + MLKEM_PK_LEN {
+        let suite = Suite::of(bytes, |p| p.id_public)?;
+        let p = suite.params();
+        let body = format::body(bytes, p.id_public)?;
+        let x_len = if p.x25519 { X_LEN } else { 0 };
+        if body.len() != x_len + p.pk_len {
             return Err(Error);
         }
-        let (x, mlkem) = body.split_at(X_LEN);
+        let (x, mlkem) = body.split_at(x_len);
         if !ek_modulus_ok(mlkem) {
             return Err(Error);
         }
         Ok(Self {
-            x: x.try_into().map_err(|_| Error)?,
-            mlkem: EncapsulationKey::new(&ML_KEM_768, mlkem)?,
+            suite,
+            x: p.x25519
+                .then(|| x.try_into().map_err(|_| Error))
+                .transpose()?,
+            mlkem: EncapsulationKey::new(p.mlkem, mlkem)?,
         })
     }
 }
@@ -83,7 +208,7 @@ impl PublicKey {
 /// tests/kat.rs). Public data, so branching is fine.
 fn ek_modulus_ok(ek: &[u8]) -> bool {
     const Q: u16 = 3329;
-    ek[..MLKEM_PK_LEN - 32]
+    ek[..ek.len() - 32]
         .as_chunks::<3>()
         .0
         .iter()
@@ -99,31 +224,48 @@ impl SecretKey {
     }
 
     pub fn to_bytes(&self) -> Zeroizing<Vec<u8>> {
-        let x: Curve25519SeedBin = self.x.as_be_bytes().expect("X25519 key export");
+        let x: Option<Curve25519SeedBin> = self
+            .x
+            .as_ref()
+            .map(|x| x.as_be_bytes().expect("X25519 key export"));
         let mlkem = self.mlkem.key_bytes().expect("ML-KEM key export");
-        Zeroizing::new([&format::header(ID_SECRET)[..], x.as_ref(), mlkem.as_ref()].concat())
+        Zeroizing::new(
+            [
+                &format::header(self.public.suite.params().id_secret)[..],
+                x.as_ref().map_or(&[], |x| x.as_ref()),
+                mlkem.as_ref(),
+            ]
+            .concat(),
+        )
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
-        let body = format::body(bytes, ID_SECRET)?;
-        if body.len() != X_LEN + MLKEM_SK_LEN {
+        let suite = Suite::of(bytes, |p| p.id_secret)?;
+        let p = suite.params();
+        let body = format::body(bytes, p.id_secret)?;
+        let x_len = if p.x25519 { X_LEN } else { 0 };
+        if body.len() != x_len + p.sk_len {
             return Err(Error);
         }
-        let (x, mlkem) = body.split_at(X_LEN);
-        // FIPS 203 dk = dk_pke(1152) || ek(1184) || H(ek)(32) || z(32). aws-lc-rs
-        // can't derive ek from raw dk bytes, so slice it out and run the
-        // FIPS 203 section 7.3 hash check.
-        let ek = &mlkem[1152..1152 + MLKEM_PK_LEN];
-        if digest(&SHA3_256, ek).as_ref() != &mlkem[1152 + MLKEM_PK_LEN..][..32] {
+        let (x, mlkem) = body.split_at(x_len);
+        // FIPS 203 dk = dk_pke || ek || H(ek)(32) || z(32). aws-lc-rs can't
+        // derive ek from raw dk bytes, so slice it out and run the FIPS 203
+        // section 7.3 hash check.
+        let dk_pke = p.sk_len - p.pk_len - 64;
+        let ek = &mlkem[dk_pke..dk_pke + p.pk_len];
+        if digest(&SHA3_256, ek).as_ref() != &mlkem[dk_pke + p.pk_len..][..32] {
             return Err(Error);
         }
-        let x = PrivateKey::from_private_key(&X25519, x)?;
-        let xp = x.compute_public_key()?;
+        let x = p
+            .x25519
+            .then(|| PrivateKey::from_private_key(&X25519, x))
+            .transpose()?;
         let public = PublicKey {
-            x: xp.as_ref().try_into().map_err(|_| Error)?,
-            mlkem: EncapsulationKey::new(&ML_KEM_768, ek)?,
+            suite,
+            x: x.as_ref().map(x_public).transpose()?,
+            mlkem: EncapsulationKey::new(p.mlkem, ek)?,
         };
-        let mlkem = DecapsulationKey::new(&ML_KEM_768, mlkem)?;
+        let mlkem = DecapsulationKey::new(p.mlkem, mlkem)?;
         Ok(Self { x, mlkem, public })
     }
 }
@@ -134,22 +276,40 @@ fn x25519(sk: &PrivateKey, peer: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
     })
 }
 
-fn combine(ss_m: &[u8], ss_x: &[u8], ct_x: &[u8], pk_x: &[u8]) -> Result<LessSafeKey, Error> {
-    let input = Zeroizing::new([ss_m, ss_x, ct_x, pk_x, LABEL].concat());
-    let key = Zeroizing::new(digest(&SHA3_256, &input).as_ref().to_vec());
-    Ok(LessSafeKey::new(UnboundKey::new(&CHACHA20_POLY1305, &key)?))
+/// AEAD key from the KEM outputs. `x` is (ss_x25519, ct_x25519, pk_x25519)
+/// for the hybrid suite.
+fn derive(p: &Params, ss_m: &[u8], x: Option<(&[u8], &[u8], &[u8])>) -> Result<LessSafeKey, Error> {
+    let key = Zeroizing::new(match x {
+        Some((ss_x, ct_x, pk_x)) => {
+            let input = Zeroizing::new([ss_m, ss_x, ct_x, pk_x, p.label].concat());
+            digest(&SHA3_256, &input).as_ref().to_vec()
+        }
+        // SP 800-56C one-step KDF: SHA-384(counter=1 || Z || FixedInfo), first 256 bits.
+        None => {
+            let input = Zeroizing::new([&[0, 0, 0, 1][..], ss_m, p.label].concat());
+            digest(&SHA384, &input).as_ref()[..32].to_vec()
+        }
+    });
+    Ok(LessSafeKey::new(UnboundKey::new(p.aead, &key)?))
 }
 
 /// Encrypts `plaintext` to `recipient`. `aad` is authenticated, not encrypted.
 pub fn seal(recipient: &PublicKey, plaintext: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
-    let eph = PrivateKey::generate(&X25519)?;
-    let ct_x = eph.compute_public_key()?;
-    let ss_x = x25519(&eph, &recipient.x)?;
+    let p = recipient.suite.params();
+    let header = format::header(p.id_ciphertext);
     let (ct_m, ss_m) = recipient.mlkem.encapsulate()?;
-    let key = combine(ss_m.as_ref(), &ss_x, ct_x.as_ref(), &recipient.x)?;
-
-    let header = format::header(ID_CIPHERTEXT);
-    let mut out = [&header[..], ct_x.as_ref(), ct_m.as_ref()].concat();
+    let mut out = header.to_vec();
+    let key = match &recipient.x {
+        Some(pk_x) => {
+            let eph = PrivateKey::generate(&X25519)?;
+            let ct_x = eph.compute_public_key()?;
+            let ss_x = x25519(&eph, pk_x)?;
+            out.extend_from_slice(ct_x.as_ref());
+            derive(p, ss_m.as_ref(), Some((&ss_x, ct_x.as_ref(), pk_x)))?
+        }
+        None => derive(p, ss_m.as_ref(), None)?,
+    };
+    out.extend_from_slice(ct_m.as_ref());
     let mut body = plaintext.to_vec();
     key.seal_in_place_append_tag(
         Nonce::assume_unique_for_key([0; 12]),
@@ -160,20 +320,29 @@ pub fn seal(recipient: &PublicKey, plaintext: &[u8], aad: &[u8]) -> Result<Vec<u
     Ok(out)
 }
 
-/// Decrypts a `seal` output. Fails if the ciphertext or `aad` was altered.
+/// Decrypts a `seal` output. Fails if the ciphertext or `aad` was altered, or
+/// was made for a key of another suite.
 pub fn open(sk: &SecretKey, ciphertext: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
-    let body = format::body(ciphertext, ID_CIPHERTEXT)?;
-    if body.len() < X_LEN + MLKEM_CT_LEN + TAG_LEN {
+    let suite = sk.public.suite;
+    let p = suite.params();
+    let body = format::body(ciphertext, p.id_ciphertext)?;
+    if ciphertext.len() < suite.overhead() {
         return Err(Error);
     }
-    let (ct_x, rest) = body.split_at(X_LEN);
-    let (ct_m, sealed) = rest.split_at(MLKEM_CT_LEN);
-    let ss_x = x25519(&sk.x, ct_x)?;
+    let x_len = if p.x25519 { X_LEN } else { 0 };
+    let (ct_x, rest) = body.split_at(x_len);
+    let (ct_m, sealed) = rest.split_at(p.ct_len);
     let ss_m = sk.mlkem.decapsulate(Ciphertext::from(ct_m))?;
-    let key = combine(ss_m.as_ref(), &ss_x, ct_x, &sk.public.x)?;
+    let key = match (&sk.x, &sk.public.x) {
+        (Some(x), Some(pk_x)) => {
+            let ss_x = x25519(x, ct_x)?;
+            derive(p, ss_m.as_ref(), Some((&ss_x, ct_x, pk_x)))?
+        }
+        _ => derive(p, ss_m.as_ref(), None)?,
+    };
 
     let mut buf = sealed.to_vec();
-    let header = format::header(ID_CIPHERTEXT);
+    let header = format::header(p.id_ciphertext);
     let len = key
         .open_in_place(
             Nonce::assume_unique_for_key([0; 12]),
@@ -191,30 +360,54 @@ mod tests {
 
     #[test]
     fn roundtrip_and_tamper() {
-        let (pk, sk) = generate_keypair().unwrap();
-        let ct = seal(&pk, b"hello", b"ctx").unwrap();
-        assert_eq!(open(&sk, &ct, b"ctx").unwrap(), b"hello");
-        assert!(open(&sk, &ct, b"other").is_err());
-        for i in [0, 3, 10, 40, ct.len() - 1] {
-            let mut bad = ct.clone();
-            bad[i] ^= 1;
-            assert!(open(&sk, &bad, b"ctx").is_err(), "flip at {i}");
+        for suite in Suite::ALL {
+            let (pk, sk) = generate_keypair_with(suite).unwrap();
+            let ct = seal(&pk, b"hello", b"ctx").unwrap();
+            assert_eq!(ct.len(), 5 + suite.overhead());
+            assert_eq!(open(&sk, &ct, b"ctx").unwrap(), b"hello");
+            assert!(open(&sk, &ct, b"other").is_err());
+            for i in [0, 3, 10, 40, ct.len() - 1] {
+                let mut bad = ct.clone();
+                bad[i] ^= 1;
+                assert!(open(&sk, &bad, b"ctx").is_err(), "{suite:?} flip at {i}");
+            }
+            assert!(open(&sk, &ct[..ct.len() - 1], b"ctx").is_err());
         }
-        assert!(open(&sk, &ct[..ct.len() - 1], b"ctx").is_err());
+    }
+
+    #[test]
+    fn suites_do_not_mix() {
+        let (pk768, sk768) = generate_keypair().unwrap();
+        let (pk1024, sk1024) = generate_keypair_with(Suite::MlKem1024).unwrap();
+        assert_eq!(pk1024.suite(), Suite::MlKem1024);
+        assert!(open(&sk1024, &seal(&pk768, b"x", b"").unwrap(), b"").is_err());
+        assert!(open(&sk768, &seal(&pk1024, b"x", b"").unwrap(), b"").is_err());
+        assert_eq!(Suite::from_name("mlkem1024"), Some(Suite::MlKem1024));
+        assert_eq!(Suite::from_name("rsa"), None);
     }
 
     #[test]
     fn keys_serialize() {
-        let (pk, sk) = generate_keypair().unwrap();
-        let pk2 = PublicKey::from_bytes(&pk.to_bytes()).unwrap();
-        let sk2 = SecretKey::from_bytes(&sk.to_bytes()).unwrap();
-        assert_eq!(sk2.public_key().to_bytes(), pk.to_bytes());
-        let ct = seal(&pk2, b"", b"").unwrap();
-        assert_eq!(open(&sk2, &ct, b"").unwrap(), b"");
-        assert!(PublicKey::from_bytes(&sk.to_bytes()).is_err());
-        assert!(SecretKey::from_bytes(&pk.to_bytes()).is_err());
-        let mut bad = sk.to_bytes();
-        bad[4 + 32 + 1152 + 5] ^= 1; // inside embedded ek: hash check must catch it
-        assert!(SecretKey::from_bytes(&bad).is_err());
+        for suite in Suite::ALL {
+            let (pk, sk) = generate_keypair_with(suite).unwrap();
+            let pk2 = PublicKey::from_bytes(&pk.to_bytes()).unwrap();
+            let sk2 = SecretKey::from_bytes(&sk.to_bytes()).unwrap();
+            assert_eq!(pk2.suite(), suite);
+            assert_eq!(sk2.public_key().to_bytes(), pk.to_bytes());
+            let ct = seal(&pk2, b"", b"").unwrap();
+            assert_eq!(open(&sk2, &ct, b"").unwrap(), b"");
+            assert!(PublicKey::from_bytes(&sk.to_bytes()).is_err());
+            assert!(SecretKey::from_bytes(&pk.to_bytes()).is_err());
+            let x_len = if suite == Suite::X25519MlKem768 {
+                32
+            } else {
+                0
+            };
+            let dk_pke = suite.params().sk_len - suite.params().pk_len - 64;
+            let mut bad = sk.to_bytes();
+            bad[4 + x_len + dk_pke + 5] ^= 1; // inside embedded ek: hash check must catch it
+            assert!(SecretKey::from_bytes(&bad).is_err());
+        }
+        assert!(PublicKey::from_bytes(b"KP").is_err());
     }
 }
