@@ -8,15 +8,29 @@ import java.security.PublicKey;
 import java.security.SignatureException;
 import java.security.SignatureSpi;
 
-/** Signature "MLDSA65-Ed25519": both component signatures must verify. */
-public final class CompositeSignature extends SignatureSpi {
+/**
+ * Signature "MLDSA65-Ed25519": both component signatures must verify. Also
+ * "MLDSA87", plain ML-DSA-87 (the CNSA 2.0 suite), via {@link MlDsa87}.
+ */
+public class CompositeSignature extends SignatureSpi {
+    /** Plain ML-DSA-87. */
+    public static final class MlDsa87 extends CompositeSignature {
+        public MlDsa87() { super(KyberpunkProvider.SIG_CNSA); }
+    }
+
+    private final String alg;
+
+    public CompositeSignature() { this(KyberpunkProvider.SIG); }
+
+    CompositeSignature(String alg) { this.alg = alg; }
+
     private byte[] signingKey;
     private byte[] verifyingKey;
     private final ByteArrayOutputStream message = new ByteArrayOutputStream();
 
     @Override protected void engineInitSign(PrivateKey k) throws InvalidKeyException {
-        if (!(k instanceof KpPrivateKey s) || !KyberpunkProvider.SIG.equals(k.getAlgorithm())) {
-            throw new InvalidKeyException("need a Kyberpunk " + KyberpunkProvider.SIG + " private key");
+        if (!(k instanceof KpPrivateKey s) || !alg.equals(k.getAlgorithm())) {
+            throw new InvalidKeyException("need a Kyberpunk " + alg + " private key");
         }
         signingKey = s.raw();
         verifyingKey = null;
@@ -24,8 +38,8 @@ public final class CompositeSignature extends SignatureSpi {
     }
 
     @Override protected void engineInitVerify(PublicKey k) throws InvalidKeyException {
-        if (!(k instanceof KpPublicKey p) || !KyberpunkProvider.SIG.equals(k.getAlgorithm())) {
-            throw new InvalidKeyException("need a Kyberpunk " + KyberpunkProvider.SIG + " public key");
+        if (!(k instanceof KpPublicKey p) || !alg.equals(k.getAlgorithm())) {
+            throw new InvalidKeyException("need a Kyberpunk " + alg + " public key");
         }
         verifyingKey = p.raw();
         signingKey = null;
