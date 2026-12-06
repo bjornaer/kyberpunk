@@ -7,13 +7,20 @@
 //!   our own label (keys are not generated from an X-Wing seed, so this is not
 //!   wire compatible with X-Wing).
 //! - `MlKem1024`: ML-KEM-1024 alone, a SHA-384 one-step KDF (SP 800-56C) and
-//!   AES-256-GCM: only CNSA 2.0 algorithms.
+//!   AES-256-GCM: only CNSA 2.0 algorithms, and every step FIPS-approved. The
+//!   AES-GCM nonce is generated inside the crypto module and sent with the
+//!   ciphertext (id 0x07), as FIPS 140-3 requires for GCM; ciphertexts with
+//!   the zero nonce (id 0x06, written by 0.2.0) still open.
 //!
 //! Replaces RSA-OAEP and ECIES. Each `seal` makes fresh encapsulations, so the
-//! AEAD key is single-use and a fixed zero nonce is safe.
+//! AEAD key is single-use and the hybrid suite's fixed zero nonce is safe.
+//!
+//! FIPS builds (`--features fips`) refuse the hybrid suite: X25519 and
+//! ChaCha20-Poly1305 are not FIPS-approved. See `Suite::fips_approved`.
 
 use aws_lc_rs::aead::{
-    AES_256_GCM, Aad, Algorithm as Aead, CHACHA20_POLY1305, LessSafeKey, Nonce, UnboundKey,
+    AES_256_GCM, Aad, Algorithm as Aead, CHACHA20_POLY1305, LessSafeKey, NONCE_LEN, Nonce,
+    RandomizedNonceKey, UnboundKey,
 };
 use aws_lc_rs::agreement::{self, PrivateKey, UnparsedPublicKey, X25519};
 use aws_lc_rs::digest::{SHA3_256, SHA384, digest};
@@ -42,7 +49,12 @@ pub enum Suite {
 struct Params {
     id_public: u8,
     id_secret: u8,
+    /// Ciphertext id written by `seal`.
     id_ciphertext: u8,
+    /// Older zero-nonce ciphertext id that `open` still reads.
+    id_ciphertext_zero_nonce: Option<u8>,
+    /// The AEAD nonce comes from the module and travels in the ciphertext.
+    module_nonce: bool,
     label: &'static [u8],
     mlkem: &'static Algorithm<AlgorithmId>,
     pk_len: usize,
@@ -56,6 +68,8 @@ const HYBRID: Params = Params {
     id_public: 0x01,
     id_secret: 0x02,
     id_ciphertext: 0x03,
+    id_ciphertext_zero_nonce: None,
+    module_nonce: false,
     label: b"kyberpunk/v1/x25519-mlkem768",
     mlkem: &ML_KEM_768,
     pk_len: 1184,
@@ -68,7 +82,9 @@ const HYBRID: Params = Params {
 const CNSA: Params = Params {
     id_public: 0x04,
     id_secret: 0x05,
-    id_ciphertext: 0x06,
+    id_ciphertext: 0x07,
+    id_ciphertext_zero_nonce: Some(0x06),
+    module_nonce: true,
     label: b"kyberpunk/v1/mlkem1024",
     mlkem: &ML_KEM_1024,
     pk_len: 1568,
@@ -94,10 +110,29 @@ impl Suite {
         Suite::ALL.iter().copied().find(|s| s.name() == name)
     }
 
-    /// Ciphertext length minus plaintext length.
+    /// Ciphertext length minus plaintext length, for what `seal` writes.
     pub fn overhead(self) -> usize {
         let p = self.params();
-        format::HEADER_LEN + if p.x25519 { X_LEN } else { 0 } + p.ct_len + TAG_LEN
+        format::HEADER_LEN
+            + if p.x25519 { X_LEN } else { 0 }
+            + p.ct_len
+            + if p.module_nonce { NONCE_LEN } else { 0 }
+            + TAG_LEN
+    }
+
+    /// Every algorithm in the suite is FIPS-approved: `MlKem1024` yes;
+    /// `X25519MlKem768` no (X25519, ChaCha20-Poly1305). FIPS builds refuse
+    /// suites that are not.
+    pub fn fips_approved(self) -> bool {
+        !self.params().x25519
+    }
+
+    /// In FIPS builds, an error for suites that are not FIPS-approved.
+    fn usable(self) -> Result<Self, Error> {
+        if cfg!(feature = "fips") && !self.fips_approved() {
+            return Err(Error);
+        }
+        Ok(self)
     }
 
     fn params(self) -> &'static Params {
@@ -131,13 +166,14 @@ pub struct SecretKey {
     public: PublicKey,
 }
 
-/// A key pair of the default suite, X25519 + ML-KEM-768.
+/// A key pair of the default suite, X25519 + ML-KEM-768. FIPS builds refuse
+/// it; use `generate_keypair_with(Suite::MlKem1024)` there.
 pub fn generate_keypair() -> Result<(PublicKey, SecretKey), Error> {
     generate_keypair_with(Suite::X25519MlKem768)
 }
 
 pub fn generate_keypair_with(suite: Suite) -> Result<(PublicKey, SecretKey), Error> {
-    let p = suite.params();
+    let p = suite.usable()?.params();
     let x = p
         .x25519
         .then(|| PrivateKey::generate(&X25519))
@@ -184,7 +220,7 @@ impl PublicKey {
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
-        let suite = Suite::of(bytes, |p| p.id_public)?;
+        let suite = Suite::of(bytes, |p| p.id_public)?.usable()?;
         let p = suite.params();
         let body = format::body(bytes, p.id_public)?;
         let x_len = if p.x25519 { X_LEN } else { 0 };
@@ -244,7 +280,7 @@ impl SecretKey {
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
-        let suite = Suite::of(bytes, |p| p.id_secret)?;
+        let suite = Suite::of(bytes, |p| p.id_secret)?.usable()?;
         let p = suite.params();
         let body = format::body(bytes, p.id_secret)?;
         let x_len = if p.x25519 { X_LEN } else { 0 };
@@ -282,8 +318,8 @@ fn x25519(sk: &PrivateKey, peer: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
 
 /// AEAD key from the KEM outputs. `x` is (ss_x25519, ct_x25519, pk_x25519)
 /// for the hybrid suite.
-fn derive(p: &Params, ss_m: &[u8], x: Option<(&[u8], &[u8], &[u8])>) -> Result<LessSafeKey, Error> {
-    let key = Zeroizing::new(match x {
+fn derive(p: &Params, ss_m: &[u8], x: Option<(&[u8], &[u8], &[u8])>) -> Zeroizing<Vec<u8>> {
+    Zeroizing::new(match x {
         Some((ss_x, ct_x, pk_x)) => {
             let input = Zeroizing::new([ss_m, ss_x, ct_x, pk_x, p.label].concat());
             digest(&SHA3_256, &input).as_ref().to_vec()
@@ -293,8 +329,7 @@ fn derive(p: &Params, ss_m: &[u8], x: Option<(&[u8], &[u8], &[u8])>) -> Result<L
             let input = Zeroizing::new([&[0, 0, 0, 1][..], ss_m, p.label].concat());
             digest(&SHA384, &input).as_ref()[..32].to_vec()
         }
-    });
-    Ok(LessSafeKey::new(UnboundKey::new(p.aead, &key)?))
+    })
 }
 
 /// Encrypts `plaintext` to `recipient`. `aad` is authenticated, not encrypted.
@@ -309,17 +344,24 @@ pub fn seal(recipient: &PublicKey, plaintext: &[u8], aad: &[u8]) -> Result<Vec<u
             let ct_x = eph.compute_public_key()?;
             let ss_x = x25519(&eph, pk_x)?;
             out.extend_from_slice(ct_x.as_ref());
-            derive(p, ss_m.as_ref(), Some((&ss_x, ct_x.as_ref(), pk_x)))?
+            derive(p, ss_m.as_ref(), Some((&ss_x, ct_x.as_ref(), pk_x)))
         }
-        None => derive(p, ss_m.as_ref(), None)?,
+        None => derive(p, ss_m.as_ref(), None),
     };
     out.extend_from_slice(ct_m.as_ref());
     let mut body = plaintext.to_vec();
-    key.seal_in_place_append_tag(
-        Nonce::assume_unique_for_key([0; 12]),
-        Aad::from([&header[..], aad].concat()),
-        &mut body,
-    )?;
+    let aad = Aad::from([&header[..], aad].concat());
+    if p.module_nonce {
+        let nonce =
+            RandomizedNonceKey::new(p.aead, &key)?.seal_in_place_append_tag(aad, &mut body)?;
+        out.extend_from_slice(nonce.as_ref());
+    } else {
+        LessSafeKey::new(UnboundKey::new(p.aead, &key)?).seal_in_place_append_tag(
+            Nonce::assume_unique_for_key([0; NONCE_LEN]),
+            aad,
+            &mut body,
+        )?;
+    }
     out.extend_from_slice(&body);
     Ok(out)
 }
@@ -327,29 +369,37 @@ pub fn seal(recipient: &PublicKey, plaintext: &[u8], aad: &[u8]) -> Result<Vec<u
 /// Decrypts a `seal` output. Fails if the ciphertext or `aad` was altered, or
 /// was made for a key of another suite.
 pub fn open(sk: &SecretKey, ciphertext: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
-    let suite = sk.public.suite;
-    let p = suite.params();
-    let body = format::body(ciphertext, p.id_ciphertext)?;
-    if ciphertext.len() < suite.overhead() {
+    let p = sk.public.suite.params();
+    let id = *ciphertext.get(format::HEADER_LEN - 1).ok_or(Error)?;
+    let nonce_len = match id {
+        _ if id == p.id_ciphertext && p.module_nonce => NONCE_LEN,
+        _ if id == p.id_ciphertext || Some(id) == p.id_ciphertext_zero_nonce => 0,
+        _ => return Err(Error),
+    };
+    let body = format::body(ciphertext, id)?;
+    let x_len = if p.x25519 { X_LEN } else { 0 };
+    if body.len() < x_len + p.ct_len + nonce_len + TAG_LEN {
         return Err(Error);
     }
-    let x_len = if p.x25519 { X_LEN } else { 0 };
     let (ct_x, rest) = body.split_at(x_len);
-    let (ct_m, sealed) = rest.split_at(p.ct_len);
+    let (ct_m, rest) = rest.split_at(p.ct_len);
+    let (nonce, sealed) = rest.split_at(nonce_len);
+    let mut n = [0; NONCE_LEN];
+    n[..nonce_len].copy_from_slice(nonce);
     let ss_m = sk.mlkem.decapsulate(Ciphertext::from(ct_m))?;
     let key = match (&sk.x, &sk.public.x) {
         (Some(x), Some(pk_x)) => {
             let ss_x = x25519(x, ct_x)?;
-            derive(p, ss_m.as_ref(), Some((&ss_x, ct_x, pk_x)))?
+            derive(p, ss_m.as_ref(), Some((&ss_x, ct_x, pk_x)))
         }
-        _ => derive(p, ss_m.as_ref(), None)?,
+        _ => derive(p, ss_m.as_ref(), None),
     };
 
     let mut buf = sealed.to_vec();
-    let header = format::header(p.id_ciphertext);
-    let len = key
+    let header = format::header(id);
+    let len = LessSafeKey::new(UnboundKey::new(p.aead, &key)?)
         .open_in_place(
-            Nonce::assume_unique_for_key([0; 12]),
+            Nonce::assume_unique_for_key(n),
             Aad::from([&header[..], aad].concat()),
             &mut buf,
         )?
@@ -362,9 +412,14 @@ pub fn open(sk: &SecretKey, ciphertext: &[u8], aad: &[u8]) -> Result<Vec<u8>, Er
 mod tests {
     use super::*;
 
+    /// Suites this build can use (FIPS builds skip the hybrid one).
+    fn suites() -> impl Iterator<Item = Suite> {
+        Suite::ALL.iter().copied().filter(|s| s.usable().is_ok())
+    }
+
     #[test]
     fn roundtrip_and_tamper() {
-        for &suite in Suite::ALL {
+        for suite in suites() {
             let (pk, sk) = generate_keypair_with(suite).unwrap();
             let ct = seal(&pk, b"hello", b"ctx").unwrap();
             assert_eq!(ct.len(), 5 + suite.overhead());
@@ -380,6 +435,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(feature = "fips"))] // needs the hybrid suite
     fn suites_do_not_mix() {
         let (pk768, sk768) = generate_keypair().unwrap();
         let (pk1024, sk1024) = generate_keypair_with(Suite::MlKem1024).unwrap();
@@ -388,11 +444,17 @@ mod tests {
         assert!(open(&sk768, &seal(&pk1024, b"x", b"").unwrap(), b"").is_err());
         assert_eq!(Suite::from_name("mlkem1024"), Some(Suite::MlKem1024));
         assert_eq!(Suite::from_name("rsa"), None);
+        // ML-KEM-1024 writes 0x07 (module nonce); relabelling it as the older
+        // zero-nonce 0x06 must not open.
+        let mut ct = seal(&pk1024, b"x", b"").unwrap();
+        assert_eq!((ct[3], ct.len()), (0x07, 1 + Suite::MlKem1024.overhead()));
+        ct[3] = 0x06;
+        assert!(open(&sk1024, &ct, b"").is_err());
     }
 
     #[test]
     fn keys_serialize() {
-        for &suite in Suite::ALL {
+        for suite in suites() {
             let (pk, sk) = generate_keypair_with(suite).unwrap();
             let pk2 = PublicKey::from_bytes(&pk.to_bytes()).unwrap();
             let sk2 = SecretKey::from_bytes(&sk.to_bytes()).unwrap();

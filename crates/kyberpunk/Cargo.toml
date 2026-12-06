@@ -14,6 +14,12 @@ description = "Kyberpunk finds RSA and elliptic-curve cryptography in your code 
 [dependencies]
 aws-lc-rs = "1.19"
 zeroize = "1.9.2"
+# Only for the FIPS service-indicator checks in tests/fips.rs; same version as aws-lc-rs uses.
+aws-lc-fips-sys = { version = "0.14", optional = true }
+
+[features]
+# Build against the AWS-LC-FIPS module (needs CMake and Go). See docs/fips.md.
+fips = ["aws-lc-rs/fips", "dep:aws-lc-fips-sys"]
 
 [dev-dependencies]
 serde_json = "1.0.154"

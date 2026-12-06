@@ -80,7 +80,7 @@ public final class ProviderTest {
         Cipher enc2 = Cipher.getInstance("MLKEM1024", "Kyberpunk");
         enc2.init(Cipher.ENCRYPT_MODE, kp2.getPublic());
         byte[] ct2 = enc2.doFinal(msg);
-        check(ct2.length == msg.length + 1588, "ML-KEM-1024 ciphertext length");
+        check(ct2.length == msg.length + 1600, "ML-KEM-1024 ciphertext length");
         Cipher dec2 = Cipher.getInstance("MLKEM1024", "Kyberpunk");
         dec2.init(Cipher.DECRYPT_MODE, kp2.getPrivate());
         check(Arrays.equals(dec2.doFinal(ct2), msg), "ML-KEM-1024 round trip");

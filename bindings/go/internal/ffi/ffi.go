@@ -66,7 +66,10 @@ func KemSeal(pk, pt, aad []byte) ([]byte, error) {
 	var n C.size_t
 	rc := C.kp_kem_seal(ptr(pk), C.size_t(len(pk)), ptr(pt), C.size_t(len(pt)),
 		ptr(aad), C.size_t(len(aad)), ptr(out), C.size_t(len(out)), &n)
-	return out[:n], check(rc)
+	if err := check(rc); err != nil {
+		return nil, err
+	}
+	return out[:n], nil
 }
 
 // KemOpen: the smaller overhead bounds the plaintext for either suite.
@@ -99,7 +102,10 @@ func SigSign(sk, msg []byte) ([]byte, error) {
 	var n C.size_t
 	rc := C.kp_sig_sign(ptr(sk), C.size_t(len(sk)), ptr(msg), C.size_t(len(msg)),
 		ptr(out), C.size_t(len(out)), &n)
-	return out[:n], check(rc)
+	if err := check(rc); err != nil {
+		return nil, err
+	}
+	return out[:n], nil
 }
 
 func SigVerify(vk, msg, sig []byte) error {

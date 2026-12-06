@@ -25,7 +25,7 @@ import javax.crypto.ShortBufferException;
 public class HybridCipher extends CipherSpi {
     /** ML-KEM-1024 + AES-256-GCM. */
     public static final class MlKem1024 extends HybridCipher {
-        public MlKem1024() { super(KyberpunkProvider.KEM_CNSA, 1588); }
+        public MlKem1024() { super(KyberpunkProvider.KEM_CNSA, 1600); }
     }
 
     private final String alg;

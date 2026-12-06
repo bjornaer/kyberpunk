@@ -46,7 +46,7 @@ test('CNSA 2.0 suites: ML-KEM-1024 and ML-DSA-87', () => {
   assert.strictEqual(publicKey.suite, 'mlkem1024');
   assert.strictEqual(kem.generateKeypair().publicKey.suite, 'x25519-mlkem768');
   const ct = kem.seal(publicKey, Buffer.from('x'));
-  assert.strictEqual(ct.length, 1 + 4 + 1568 + 16);
+  assert.strictEqual(ct.length, 1 + 4 + 1568 + 12 + 16);
   assert.strictEqual(kem.open(secretKey, ct).toString(), 'x');
   assert.strictEqual(kem.PublicKey.fromBytes(publicKey.toBytes()).suite, 'mlkem1024');
   assert.throws(() => kem.generateKeypair({ suite: 'rsa' }), /unknown suite/);

@@ -13,3 +13,7 @@ zeroize = "1.9.2"
 [lib]
 name = "kyberpunk_ffi"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+# Build against the AWS-LC-FIPS module; see docs/fips.md.
+fips = ["kyberpunk/fips"]

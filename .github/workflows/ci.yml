@@ -44,6 +44,10 @@ jobs:
       # Test the newest 1.x too, so users who get it are covered.
       - name: Timing-leak check (dudect-style t-test, crates/kyberpunk/tests/timing.rs)
         run: cargo test --release -p kyberpunk --locked --test timing -- --ignored --nocapture --test-threads=1
+      - name: FIPS build (AWS-LC-FIPS module; docs/fips.md)
+        run: |
+          cargo clippy -p kyberpunk --features fips --all-targets --locked -- -D warnings
+          cargo test -p kyberpunk --features fips --locked --lib --test fips
       - name: Library against the newest aws-lc-rs 1.x
         run: cargo update -p aws-lc-rs && cargo test -p kyberpunk
 
