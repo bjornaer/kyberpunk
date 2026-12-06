@@ -56,9 +56,9 @@ Every release file has a signed build-provenance attestation (`gh attestation ve
 
 Output formats: text, JSON (`--json`), SARIF 2.1.0 (`--format sarif`) and a CycloneDX 1.6 cryptography bill of materials (`--cbom FILE`). The scanner runs offline; only `--tls` opens network connections, and only to the hosts you name. Recall and precision per language are measured on a corpus of 40 real repositories, see [`corpus/RESULTS.md`](corpus/RESULTS.md).
 
-**Judge.** Each finding has a rule ID and a priority: P1 for anything exposed to "harvest now, decrypt later" (key exchange, encryption, private keys, endpoints without hybrid TLS), P2 for signatures and other code, P3 for certificates and public keys. `kyberpunk explain KP001` prints why a rule matters and how to fix it. Each finding also gets a deadline from a policy profile (`--policy`): NIST IR 8547 (default), the federal high-value dates from OMB M-26-15, BSI TR-02102-1, CNSA 2.0 (deadlines only: CNSA 2.0 also requires ML-KEM-1024 and ML-DSA-87, which the library does not offer yet), or your own YAML ([policies](docs/policies.md)). A risk score (0-100) ranks findings by how long the data must stay secret and how exposed the system is, from a `kyberpunk.yaml` you write ([risk](docs/risk.md)). Each finding also says how much it grows after migration and which limits that can hit ([size impact](docs/size-impact.md)). `kyberpunk report scans/*.json` combines the scans of many repositories into one status report for a security lead or an auditor, with progress since the previous report ([report](docs/report.md)).
+**Judge.** Each finding has a rule ID and a priority: P1 for anything exposed to "harvest now, decrypt later" (key exchange, encryption, private keys, endpoints without hybrid TLS), P2 for signatures and other code, P3 for certificates and public keys. `kyberpunk explain KP001` prints why a rule matters and how to fix it. Each finding also gets a deadline from a policy profile (`--policy`): NIST IR 8547 (default), the federal high-value dates from OMB M-26-15, BSI TR-02102-1, CNSA 2.0 (which also reports ML-KEM-768, ML-DSA-65 and hybrids as rule KP008, since CNSA 2.0 requires ML-KEM-1024 and ML-DSA-87), or your own YAML ([policies](docs/policies.md)). A risk score (0-100) ranks findings by how long the data must stay secret and how exposed the system is, from a `kyberpunk.yaml` you write ([risk](docs/risk.md)). Each finding also says how much it grows after migration and which limits that can hit ([size impact](docs/size-impact.md)). `kyberpunk report scans/*.json` combines the scans of many repositories into one status report for a security lead or an auditor, with progress since the previous report ([report](docs/report.md)).
 
-**Replace.** A small library, in Rust, Python, Go, Node.js and Java (a JCA provider), plus a C ABI, whose default is hybrid: X25519 + ML-KEM-768 for encryption, ML-DSA-65 + Ed25519 for signatures. Keys are typed, nonces and randomness are never caller-supplied, and every key, ciphertext and signature carries a format version and algorithm ID ([formats](docs/FORMAT.md)). `kyberpunk fix` puts the hybrid group first in TLS key-exchange lists in Go, Node.js, C and Rust, and prints the recipe for everything it does not rewrite ([fix](docs/fix.md)). Planned: rewrites of encryption and signature code.
+**Replace.** A small library, in Rust, Python, Go, Node.js and Java (a JCA provider), plus a C ABI, whose default is hybrid: X25519 + ML-KEM-768 for encryption, ML-DSA-65 + Ed25519 for signatures. For CNSA 2.0 it also offers ML-KEM-1024 (with AES-256-GCM) and ML-DSA-87, without a classical component. Keys are typed, nonces and randomness are never caller-supplied, and every key, ciphertext and signature carries a format version and algorithm ID ([formats](docs/FORMAT.md)). `kyberpunk fix` puts the hybrid group first in TLS key-exchange lists in Go, Node.js, C and Rust, and prints the recipe for everything it does not rewrite ([fix](docs/fix.md)). Planned: rewrites of encryption and signature code.
 
 ## Before and after
 
@@ -119,8 +119,8 @@ Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`
 | Area | Works now | Planned |
 | --- | --- | --- |
 | Scanner | Python, Go, Java, JS/TS, C/C++, Rust; PEM/DER/OpenSSH keys and certificates; TLS endpoints; text, JSON, SARIF, CBOM | More languages (C#, Kotlin, Swift, PHP, Ruby); infrastructure config (nginx, OpenSSH, Kubernetes) |
-| Judge | P1/P2/P3 priority, rule IDs, `explain`, policy deadlines (NIST IR 8547, OMB M-26-15, BSI, CNSA 2.0, custom YAML), risk scores by data lifetime and exposure, size-impact warnings, organisation status report | CNSA 2.0 parameter sets (ML-KEM-1024, ML-DSA-87) |
-| Library | Rust (crates.io), Python (PyPI), Node.js (npm), Go, Java (JCA) and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC; `kyberpunk fix` for TLS group lists | Rewrites of encryption and signature code; standard-compatible formats (X-Wing, LAMPS composite) |
+| Judge | P1/P2/P3 priority, rule IDs, `explain`, policy deadlines (NIST IR 8547, OMB M-26-15, BSI, CNSA 2.0, custom YAML), CNSA 2.0 parameter-set check, risk scores by data lifetime and exposure, size-impact warnings, organisation status report | CNSA 2.0 check for TLS configurations |
+| Library | Rust (crates.io), Python (PyPI), Node.js (npm), Go, Java (JCA) and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC, plus ML-KEM-1024 and ML-DSA-87 suites for CNSA 2.0; `kyberpunk fix` for TLS group lists | Rewrites of encryption and signature code; standard-compatible formats (X-Wing, LAMPS composite) |
 | CI | GitHub Action (uses the signed release binary when pinned to a release) and GitLab template with SARIF and baseline | Marketplace listing |
 | Assurance | NIST known-answer tests, OpenSSL interop, fuzzing in CI | External audit, OSS-Fuzz, timing-leak checks, FIPS mode |
 
@@ -709,7 +709,7 @@ NIST IR 8547 (final, 27 October 2026) deprecates every quantum-vulnerable public
 4. **Certificates (P3)** move at renewal once your CA issues post-quantum or composite certificates.
 5. **Stop regressions.** Run the scan in CI with a baseline so no new RSA or ECC lands ([CI](../ci.md)).
 
-Every finding already carries its NIST IR 8547 deadline (`deadline` in `--json` output). Federal high-value systems: `--policy nist-ir-8547-federal` (key establishment by 2030-12-31, signatures by 2031-12-31). Germany: `--policy bsi-tr-02102-1`. US national security systems: `--policy cnsa-2.0` (deadlines only; CNSA 2.0 also requires ML-KEM-1024 and ML-DSA-87, see [policies](../policies.md)). Your own dates: a YAML [policy](../policies.md).
+Every finding already carries its NIST IR 8547 deadline (`deadline` in `--json` output). Federal high-value systems: `--policy nist-ir-8547-federal` (key establishment by 2030-12-31, signatures by 2031-12-31). Germany: `--policy bsi-tr-02102-1`. US national security systems: `--policy cnsa-2.0` (also reports ML-KEM-768, ML-DSA-65 and hybrids as KP008, because CNSA 2.0 requires ML-KEM-1024 and ML-DSA-87; see [policies](../policies.md)). Your own dates: a YAML [policy](../policies.md).
 
 ## Next steps
 
@@ -767,6 +767,7 @@ accepts a finding ID from `--json` output.
 | KP005 | 1 | RSA or elliptic-curve private key |
 | KP006 | 3 | Certificate with an RSA or elliptic-curve key |
 | KP007 | 3 | RSA or elliptic-curve public key |
+| KP008 | 1-3 | Post-quantum, but below ML-KEM-1024 / ML-DSA-87 (only with `--policy cnsa-2.0`) |
 
 ---
 
@@ -790,19 +791,22 @@ Key exchange and encryption (rules KP001, KP003, KP004) and signatures (KP002, K
 | `nist-ir-8547` (default) | migrate by 2030-12-31, disallowed after 2035-12-31 | migrate by 2030-12-31, disallowed after 2035-12-31 | NIST IR 8547 (final, October 2026), Tables 2 and 4: ECDSA, EdDSA, RSA, finite-field and elliptic-curve DH/MQV "Deprecated after 2030, Disallowed after 2035" |
 | `nist-ir-8547-federal` | 2030-12-31 | 2031-12-31 | NIST IR 8547 Sec. 4, citing EO 14412 and OMB M-26-15: high value assets and high impact systems adopt PQC for key establishment by December 31, 2030, and for digital signatures by December 31, 2031 |
 | `bsi-tr-02102-1` | 2031-12-31 | 2035-12-31 (DSA: 2029-12-31) | BSI TR-02102-1 version 2026-01: classical key agreement alone "only recommended until the end of 2031" (end of 2030 for very high protection requirements), classical signatures "only recommended until the end of 2035", DSA "only recommended until 2029" |
-
 | `cnsa-2.0` | migrate by 2030-12-31, disallowed after 2031-12-31 | migrate by 2031-12-31, disallowed after 2031-12-31 | NSA CNSA 2.0 and Quantum Computing FAQ, version 2.2 (October 2026), Timeframe, citing CNSSP 15: "By December 31, 2030, all NSS equipment and services that cannot support CNSA 2.0 must be phased out", which is also when NSA expects encryption to be "broadly QR by default"; "By December 31, 2031, CNSA 2.0 algorithms are mandated for use" |
 
-### CNSA 2.0: deadlines, not compliance
+### CNSA 2.0: parameter sets, and what is still not covered
 
-The `cnsa-2.0` profile only attaches CNSSP 15 dates to quantum-vulnerable findings. Removing every finding does not make a system CNSA 2.0 compliant:
+CNSA 2.0 requires ML-KEM-1024 and ML-DSA-87 at all classification levels. Under `--policy cnsa-2.0` the scanner therefore also reports post-quantum assets below those parameter sets as rule KP008, with the same deadlines: ML-KEM-512/768 and ML-DSA-44/65 keys and certificates, endpoints that negotiate X25519MLKEM768, and key generation with Kyberpunk's default (hybrid) suites in code. Under every other policy these stay informational (KP000).
 
-- CNSA 2.0 requires ML-KEM-1024 and ML-DSA-87 at all classification levels. Kyberpunk's library uses ML-KEM-768 and ML-DSA-65, and `kyberpunk fix` adds X25519MLKEM768 to TLS; neither meets CNSA 2.0.
-- NSA does not require hybrids and counts a hybrid as compliant only where it has published guidance for that protocol (the FAQ's example is IKEv2). Kyberpunk's hybrid formats are not among them.
+The library offers the CNSA 2.0 parameter sets as separate suites: ML-KEM-1024 with a SHA-384 key derivation and AES-256-GCM, and plain ML-DSA-87 (Python `suite="mlkem1024"` / `suite="mldsa87"`; other languages in their READMEs; formats in [FORMAT.md](FORMAT.md)). They use only CNSA 2.0 algorithms. Removing every finding still does not make a system CNSA 2.0 compliant:
+
+- NSA counts a system as compliant only when it uses CNSA 2.0 algorithms in an NSA-approved manner, for example in a product validated against a NIAP Protection Profile. Kyberpunk is not validated.
+- `kyberpunk fix` adds X25519MLKEM768 to TLS group lists, which is not a CNSA 2.0 key exchange, and the scanner does not yet flag TLS configurations that list it (only endpoints that negotiate it).
+- NSA does not require hybrids and counts a hybrid as compliant only where it has published guidance for that protocol (the FAQ's example is IKEv2). Kyberpunk's hybrid default suites are not among them; its CNSA suites are not hybrids.
+- SLH-DSA keys are not CNSA 2.0 algorithms either; the scanner lists them as informational under every policy.
 - Before 2030, CNSSP 15 already expects P-384 or RSA with at least a 3072-bit modulus; the profile does not flag P-256 or RSA-2048 separately.
 - The FAQ also says new NSS acquisitions must support CNSA 2.0 from January 1, 2027. That applies to purchasing, not to code, so it is not a finding deadline.
 
-Planned: an option for ML-KEM-1024 and ML-DSA-87 in the library, and a check that flags parameter sets below CNSA 2.0.
+Planned: KP008 for TLS configurations that list X25519MLKEM768, and an ML-KEM-1024 option in `kyberpunk fix`.
 
 ## Custom profiles
 
@@ -819,6 +823,7 @@ signature:
 overrides:
   - algorithm: Ed25519   # applies when the finding's algorithm starts with this
     migrate_by: 2030-12-31
+cnsa_parameter_sets: false  # true: also report post-quantum assets below CNSA 2.0 (KP008)
 ```
 
 Dates must be `YYYY-MM-DD`. An invalid file is a usage error (exit code 2) that says what is wrong.
@@ -1147,6 +1152,19 @@ not a data migration. Lengths are fixed per id; no length prefixes.
 | 0x11 | Sig verifying key | ML-DSA-65 pk (1952) · Ed25519 pk (32) |
 | 0x12 | Sig signing key | ML-DSA-65 seed (32) · Ed25519 seed (32) |
 | 0x13 | Signature | ML-DSA-65 sig (3309) · Ed25519 sig (64) |
+| 0x04 | KEM public key, CNSA 2.0 | ML-KEM-1024 ek (1568) |
+| 0x05 | KEM secret key, CNSA 2.0 | ML-KEM-1024 dk (3168, FIPS 203 expanded form) |
+| 0x06 | KEM ciphertext, CNSA 2.0 | ML-KEM-1024 ct (1568) · AES-256-GCM ct+tag |
+| 0x14 | Sig verifying key, CNSA 2.0 | ML-DSA-87 pk (2592) |
+| 0x15 | Sig signing key, CNSA 2.0 | ML-DSA-87 seed (32) |
+| 0x16 | Signature, CNSA 2.0 | ML-DSA-87 sig (4627) |
+
+Ids 0x01-0x03 and 0x11-0x13 are the default suites. Ids 0x04-0x06 and 0x14-0x16 use only
+algorithms from NSA's CNSA 2.0 list (ML-KEM-1024, ML-DSA-87, AES-256, SHA-384); pick them
+at key generation (suite names `mlkem1024` and `mldsa87`). Using CNSA 2.0 algorithms does not
+by itself make a system CNSA 2.0 compliant: NSA requires validated products for that.
+`seal`, `open`, `sign` and `verify` read the suite from the key, and fail on an object
+of another suite.
 
 ## KEM (ids 0x01-0x03)
 
@@ -1174,6 +1192,29 @@ Verification requires both. Component order follows the LAMPS composite draft (P
 but the message construction is ours, not the draft's (no prehash, no OID prefix), so it is
 not interoperable with draft-ietf-lamps-pq-composite-sigs. Signing keys are stored as seeds.
 
+## CNSA 2.0 KEM (ids 0x04-0x06)
+
+```
+key = SHA-384(0x00000001 || ss_mlkem || "kyberpunk/v1/mlkem1024")[0..32]
+ct  = AES-256-GCM(key, nonce = 0^12, aad = header || user_aad, plaintext)
+```
+
+ML-KEM-1024 alone, no classical component: CNSA 2.0 does not require hybrids and lists
+neither X25519, ChaCha20 nor SHA-3 for this use. The key derivation is the one-step KDF of
+NIST SP 800-56C with SHA-384. The zero nonce is safe for the same reason as above. The
+secret key is stored and checked as for ML-KEM-768.
+
+## CNSA 2.0 signatures (ids 0x14-0x16)
+
+```
+sig = ML-DSA-87.Sign(message, ctx = empty)
+```
+
+Plain FIPS 204, no label and no second algorithm. After the 4-byte header, the verifying
+key and signature are the standard ML-DSA-87 encodings, so any FIPS 204 implementation
+verifies them (tested against OpenSSL). Do not reuse an ML-DSA-87 key outside Kyberpunk
+for other purposes: without a label, signatures are not bound to this format.
+
 ---
 
 Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/skills/migrate-to-post-quantum/SKILL.md
@@ -1198,12 +1239,12 @@ cryptography itself, and neither should you.
 1. **Scan.** Run `kyberpunk scan --json .` from the repository root. Exit code
    1 means quantum-vulnerable findings, 0 means none, 2 is a usage error
    (read stderr; it says what to do), 3 an internal error.
-2. **Read the findings.** Each has `id`, `rule` (KP000-KP007), `priority`
+2. **Read the findings.** Each has `id`, `rule` (KP000-KP008), `priority`
    (1 most urgent), `kind`, `algorithm`, `location`, `line`, `detail`.
    Work in priority order: P1, then P2, then P3. Each vulnerable finding has
    a `deadline` and a `fix`; ask which policy applies (`--policy
    nist-ir-8547`, `nist-ir-8547-federal`, `bsi-tr-02102-1`, `cnsa-2.0` or a YAML file;
-   `cnsa-2.0` gives deadlines only, since CNSA 2.0 needs ML-KEM-1024/ML-DSA-87).
+   `cnsa-2.0` also reports ML-KEM-768/ML-DSA-65 and hybrids as KP008).
    If the repo has a `kyberpunk.yaml`, each finding also has a `risk.score`;
    fix higher scores first within a priority. Schema:
    [references/json-output.md](references/json-output.md).
@@ -1216,6 +1257,7 @@ cryptography itself, and neither should you.
    - KP004 (endpoint without hybrid TLS) -> upgrade the TLS stack (OpenSSL 3.5+, Go 1.24+)
    - KP005 (private key file) -> migrate the code that uses it, then retire the key and move keys out of the repo
    - KP006/KP007 (certificates, public keys) -> track expiry; replace at renewal
+   - KP008 (`--policy cnsa-2.0` only: post-quantum below ML-KEM-1024/ML-DSA-87) -> generate keys with the CNSA suite (`suite="mlkem1024"` / `suite="mldsa87"`); seal/open/sign/verify stay the same
 5. **Verify.** Run the project's tests, then `kyberpunk scan --json .` again.
    The finding you fixed must be gone and no new ones may appear.
 6. **Prevent regressions.** Offer a CI check with a baseline:
@@ -1445,7 +1487,7 @@ The MVP proves the full loop on a narrow slice: a developer scans a Python or Go
 
 **Release timing (decided 4 Dec 2026):** the v0.1 tag is not cut when Milestone 1 closes. It ships after Milestones 2 and 3 are done (Milestones 4 and 5 follow v0.1); the registries hold 0.0.1 name reservations until then.
 
-**Fast follow-up after v0.1 (decided 4 Dec 2026): CNSA 2.0 parameter sets.** CNSA 2.0 (NSA FAQ v2.2) requires ML-KEM-1024 and ML-DSA-87; v0.1 offers ML-KEM-768 and ML-DSA-65 only, so the `cnsa-2.0` policy gives deadlines but not compliance. The follow-up release adds ML-KEM-1024 and ML-DSA-87 suites to the library under new format IDs (existing IDs keep their meaning) in every binding, and a scanner check that flags parameter sets below CNSA 2.0 when `--policy cnsa-2.0` is used. Standalone (non-hybrid) suites are needed for that, because NSA counts a hybrid as compliant only where it has published guidance for the protocol.
+**Fast follow-up after v0.1 (decided 4 Dec 2026, done 6 Dec 2026): CNSA 2.0 parameter sets.** CNSA 2.0 (NSA FAQ v2.2) requires ML-KEM-1024 and ML-DSA-87; v0.1 offers ML-KEM-768 and ML-DSA-65 only, so the `cnsa-2.0` policy gives deadlines but not compliance. The follow-up release adds ML-KEM-1024 and ML-DSA-87 suites to the library under new format IDs (existing IDs keep their meaning) in every binding, and a scanner check that flags parameter sets below CNSA 2.0 when `--policy cnsa-2.0` is used. Standalone (non-hybrid) suites are needed for that, because NSA counts a hybrid as compliant only where it has published guidance for the protocol.
 
 **Ranking in the MVP (added 4 Dec 2026):** the summary above promises ranked findings, but the policy engine is Milestone 3. Until then the scanner applies a fixed triage order: P1 key exchange, encryption, private keys and endpoints without hybrid TLS (harvest now, decrypt later); P2 other code use (signatures, key generation); P3 certificates and public keys.
 

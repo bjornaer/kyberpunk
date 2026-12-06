@@ -6,7 +6,7 @@ Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastruct
 
 ## Layout
 
-- `crates/kyberpunk`: the library (Rust). `kem` (X25519 + ML-KEM-768 + ChaCha20-Poly1305) and `sig` (ML-DSA-65 + Ed25519). Formats: `docs/FORMAT.md`.
+- `crates/kyberpunk`: the library (Rust). `kem` (X25519 + ML-KEM-768 + ChaCha20-Poly1305; CNSA 2.0 suite ML-KEM-1024 + AES-256-GCM) and `sig` (ML-DSA-65 + Ed25519; CNSA 2.0 suite ML-DSA-87). Formats: `docs/FORMAT.md`.
 - `crates/kyberpunk-scan`: the scanner library and the `kyberpunk` binary. One module per language (`source.rs` Python/Go, `java.rs`, `js.rs`, `c.rs`, `rust.rs`), `files.rs` for keys and certificates, `tls.rs` for endpoints, `rules.rs` for rule IDs.
 - `crates/kyberpunk-py` + `python/`: Python bindings (PyO3, maturin).
 - `crates/kyberpunk-ffi`: C ABI (`include/kyberpunk.h`); `bindings/go`: Go packages over it (cgo).
@@ -34,8 +34,8 @@ CI runs all of these on every PR (`.github/workflows/ci.yml`); `main` is protect
 ## Rules
 
 - Never implement cryptographic primitives. All primitives come from aws-lc-rs; this code only composes, encodes and parses.
-- Wire formats are versioned. Never change the meaning of an existing format ID or regenerate `crates/kyberpunk/tests/vectors/kyberpunk-v1.json`.
-- Rule IDs (KP000-KP007) never change meaning; add new ones instead.
+- Wire formats are versioned. Never change the meaning of an existing format ID or regenerate `crates/kyberpunk/tests/vectors/kyberpunk-v1*.json`.
+- Rule IDs (KP000-KP008) never change meaning; add new ones instead.
 - A scanner change that moves `corpus/RESULTS.md` must commit the new results and say why. New detection rules need a fixture test in `crates/kyberpunk-scan/tests/`.
 - Docs describe only what exists; anything else is labelled "Planned". No "audited", "production-ready", "FIPS validated" or "quantum-proof" before v1.0.
 - Small, atomic commits. Do not add AI attribution trailers to commits or PRs.

@@ -4,6 +4,8 @@ PRE-AUDIT. Kyberpunk finds RSA and elliptic-curve cryptography in your code and 
 
 A C interface to the `kyberpunk` library: hybrid X25519 + ML-KEM-768 encryption (`kp_kem_*`) and ML-DSA-65 + Ed25519 signatures (`kp_sig_*`). Keys, ciphertexts and signatures are the library's versioned byte formats. Header: [`include/kyberpunk.h`](include/kyberpunk.h). The Go binding is built on it.
 
+CNSA 2.0 (US national security systems): `kp_kem_generate_keypair_mlkem1024` (ML-KEM-1024, AES-256-GCM) and `kp_sig_generate_keypair_mldsa87` (plain ML-DSA-87), with their own `KP_MLKEM1024_*` and `KP_MLDSA87_*` sizes. `kp_kem_seal`, `kp_kem_open`, `kp_sig_sign` and `kp_sig_verify` read the suite from the key.
+
 ```
 cargo build --release -p kyberpunk-ffi     # target/release/libkyberpunk_ffi.{a,so,dylib}
 crates/kyberpunk-ffi/test-c.sh             # compiles and runs tests/test.c

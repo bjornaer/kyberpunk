@@ -45,3 +45,4 @@ accepts a finding ID from `--json` output.
 | KP005 | 1 | RSA or elliptic-curve private key |
 | KP006 | 3 | Certificate with an RSA or elliptic-curve key |
 | KP007 | 3 | RSA or elliptic-curve public key |
+| KP008 | 1-3 | Post-quantum, but below ML-KEM-1024 / ML-DSA-87 (only with `--policy cnsa-2.0`) |
