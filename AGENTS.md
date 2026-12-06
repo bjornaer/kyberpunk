@@ -27,7 +27,7 @@ python3 corpus/codemods/run.py             # kyberpunk fix on pinned Go repos; r
 scripts/build-llms-txt                     # regenerates docs/llms*.txt and skill references
 (cd python && maturin develop) && python -m unittest discover -s python/tests
 KYBERPUNK_BIN=target/debug/kyberpunk python3 -m unittest mcp/test_kyberpunk_mcp.py
-cargo test --release -p kyberpunk --test timing -- --ignored --nocapture   # timing-leak check
+cargo test --release -p kyberpunk --test timing -- --ignored --nocapture --test-threads=1   # timing-leak check
 ```
 
 CI runs all of these on every PR (`.github/workflows/ci.yml`); `main` is protected and needs a PR with green checks.
