@@ -2,6 +2,13 @@
 
 All notable changes. Versions follow [semver](https://semver.org); before 1.0, minor versions may break the API. Wire formats are versioned separately ([FORMAT.md](docs/FORMAT.md)) and never change meaning.
 
+## Unreleased
+
+### Library
+
+- `kem::Suite` and `sig::Suite` are `#[non_exhaustive]`, and `Suite::ALL` is a slice (`&'static [Suite]`), so new suites can be added after 1.0 without breaking the API.
+- aws-lc-rs requirement relaxed from `=1.19.0` to `1.19` (any 1.x from 1.19); CI also tests the newest 1.x.
+
 ## 0.2.0 (2026-12-06)
 
 ### Library
