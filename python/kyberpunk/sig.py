@@ -1,4 +1,4 @@
-"""Composite signatures (ML-DSA-65 + Ed25519). Both must verify.
+"""Signatures: ML-DSA-65 + Ed25519 composite (default) or ML-DSA-87 (CNSA 2.0).
 
 Replaces RSA-PSS, ECDSA and Ed25519. `verify` returns None or raises
 `KyberpunkError`; there is no boolean to forget to check.

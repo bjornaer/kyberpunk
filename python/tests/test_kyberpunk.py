@@ -51,3 +51,26 @@ class Sig(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Cnsa(unittest.TestCase):
+    def test_mlkem1024(self):
+        pk, sk = kem.generate_keypair(suite="mlkem1024")
+        self.assertEqual(pk.suite, "mlkem1024")
+        self.assertEqual(kem.generate_keypair()[0].suite, "x25519-mlkem768")
+        ct = kem.seal(pk, b"secret", aad=b"a")
+        self.assertEqual(kem.open(sk, ct, aad=b"a"), b"secret")
+        self.assertEqual(kem.PublicKey.from_bytes(pk.to_bytes()).suite, "mlkem1024")
+        _, other = kem.generate_keypair()
+        with self.assertRaises(KyberpunkError):
+            kem.open(other, ct, aad=b"a")
+        with self.assertRaises(ValueError):
+            kem.generate_keypair(suite="rsa")
+
+    def test_mldsa87(self):
+        vk, sk = sig.generate_keypair(suite="mldsa87")
+        self.assertEqual(vk.suite, "mldsa87")
+        s = sig.sign(sk, b"msg")
+        sig.verify(vk, b"msg", s)
+        with self.assertRaises(KyberpunkError):
+            sig.verify(sig.generate_keypair()[0], b"msg", s)

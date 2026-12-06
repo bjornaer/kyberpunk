@@ -2,7 +2,7 @@
 //! in the `kyberpunk` crate. Re-exported by `python/kyberpunk/{kem,sig}.py`.
 
 use pyo3::create_exception;
-use pyo3::exceptions::PyException;
+use pyo3::exceptions::{PyException, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 
@@ -31,6 +31,12 @@ struct SigSigningKey(kyberpunk::sig::SigningKey);
 
 #[pymethods]
 impl KemPublicKey {
+    /// Algorithm suite: "x25519-mlkem768" or "mlkem1024".
+    #[getter]
+    fn suite(&self) -> &'static str {
+        self.0.suite().name()
+    }
+
     fn to_bytes<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
         PyBytes::new(py, &self.0.to_bytes())
     }
@@ -67,6 +73,12 @@ impl KemSecretKey {
 
 #[pymethods]
 impl SigVerifyingKey {
+    /// Algorithm suite: "mldsa65-ed25519" or "mldsa87".
+    #[getter]
+    fn suite(&self) -> &'static str {
+        self.0.suite().name()
+    }
+
     fn to_bytes<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
         PyBytes::new(py, &self.0.to_bytes())
     }
@@ -98,10 +110,17 @@ impl SigSigningKey {
     }
 }
 
+fn unknown_suite(name: &str) -> PyErr {
+    PyValueError::new_err(format!("unknown suite {name:?}"))
+}
+
+/// New key pair. `suite`: "x25519-mlkem768" (default, hybrid) or "mlkem1024"
+/// (CNSA 2.0: ML-KEM-1024 and AES-256-GCM).
 #[pyfunction]
-#[pyo3(name = "generate_keypair")]
-fn kem_generate_keypair() -> PyResult<(KemPublicKey, KemSecretKey)> {
-    let (pk, sk) = kyberpunk::kem::generate_keypair().map_err(err)?;
+#[pyo3(name = "generate_keypair", signature = (*, suite = "x25519-mlkem768"))]
+fn kem_generate_keypair(suite: &str) -> PyResult<(KemPublicKey, KemSecretKey)> {
+    let suite = kyberpunk::kem::Suite::from_name(suite).ok_or_else(|| unknown_suite(suite))?;
+    let (pk, sk) = kyberpunk::kem::generate_keypair_with(suite).map_err(err)?;
     Ok((KemPublicKey(pk), KemSecretKey(sk)))
 }
 
@@ -132,10 +151,13 @@ fn open<'py>(
     Ok(PyBytes::new(py, &pt))
 }
 
+/// New key pair. `suite`: "mldsa65-ed25519" (default, composite) or
+/// "mldsa87" (CNSA 2.0: plain ML-DSA-87).
 #[pyfunction]
-#[pyo3(name = "generate_keypair")]
-fn sig_generate_keypair() -> PyResult<(SigVerifyingKey, SigSigningKey)> {
-    let (vk, sk) = kyberpunk::sig::generate_keypair().map_err(err)?;
+#[pyo3(name = "generate_keypair", signature = (*, suite = "mldsa65-ed25519"))]
+fn sig_generate_keypair(suite: &str) -> PyResult<(SigVerifyingKey, SigSigningKey)> {
+    let suite = kyberpunk::sig::Suite::from_name(suite).ok_or_else(|| unknown_suite(suite))?;
+    let (vk, sk) = kyberpunk::sig::generate_keypair_with(suite).map_err(err)?;
     Ok((SigVerifyingKey(vk), SigSigningKey(sk)))
 }
 
