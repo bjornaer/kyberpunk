@@ -8,6 +8,13 @@ fn fail(_: kyberpunk::Error) -> Error {
     Error::new(Status::GenericFailure, "kyberpunk: operation failed")
 }
 
+fn unknown_suite(name: &str) -> Error {
+    Error::new(
+        Status::InvalidArg,
+        format!("kyberpunk: unknown suite {name:?}"),
+    )
+}
+
 #[napi(js_name = "KemPublicKey")]
 pub struct KemPublicKey(kyberpunk::kem::PublicKey);
 
@@ -22,6 +29,12 @@ pub struct SigSigningKey(kyberpunk::sig::SigningKey);
 
 #[napi]
 impl KemPublicKey {
+    /// "x25519-mlkem768" or "mlkem1024".
+    #[napi(getter)]
+    pub fn suite(&self) -> &'static str {
+        self.0.suite().name()
+    }
+
     #[napi]
     pub fn to_bytes(&self) -> Buffer {
         self.0.to_bytes().into()
@@ -38,8 +51,10 @@ impl KemPublicKey {
 #[napi]
 impl KemSecretKey {
     #[napi(factory)]
-    pub fn generate() -> Result<Self> {
-        kyberpunk::kem::generate_keypair()
+    pub fn generate(suite: String) -> Result<Self> {
+        let suite =
+            kyberpunk::kem::Suite::from_name(&suite).ok_or_else(|| unknown_suite(&suite))?;
+        kyberpunk::kem::generate_keypair_with(suite)
             .map(|(_, sk)| Self(sk))
             .map_err(fail)
     }
@@ -68,6 +83,12 @@ impl KemSecretKey {
 
 #[napi]
 impl SigVerifyingKey {
+    /// "mldsa65-ed25519" or "mldsa87".
+    #[napi(getter)]
+    pub fn suite(&self) -> &'static str {
+        self.0.suite().name()
+    }
+
     #[napi]
     pub fn to_bytes(&self) -> Buffer {
         self.0.to_bytes().into()
@@ -84,8 +105,10 @@ impl SigVerifyingKey {
 #[napi]
 impl SigSigningKey {
     #[napi(factory)]
-    pub fn generate() -> Result<Self> {
-        kyberpunk::sig::generate_keypair()
+    pub fn generate(suite: String) -> Result<Self> {
+        let suite =
+            kyberpunk::sig::Suite::from_name(&suite).ok_or_else(|| unknown_suite(&suite))?;
+        kyberpunk::sig::generate_keypair_with(suite)
             .map(|(_, sk)| Self(sk))
             .map_err(fail)
     }
