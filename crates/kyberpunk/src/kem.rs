@@ -28,8 +28,10 @@ use crate::{Error, format};
 const X_LEN: usize = 32;
 const TAG_LEN: usize = 16;
 
-/// Algorithm suite of a key pair.
+/// Algorithm suite of a key pair. More suites will be added (standard
+/// formats once their RFCs are published), so match with a wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Suite {
     /// X25519 + ML-KEM-768, ChaCha20-Poly1305. The default.
     X25519MlKem768,
@@ -77,7 +79,8 @@ const CNSA: Params = Params {
 };
 
 impl Suite {
-    pub const ALL: [Suite; 2] = [Suite::X25519MlKem768, Suite::MlKem1024];
+    /// Every suite, in a fixed order: new suites are appended, never inserted.
+    pub const ALL: &'static [Suite] = &[Suite::X25519MlKem768, Suite::MlKem1024];
 
     /// Stable name, as used by the bindings: `x25519-mlkem768`, `mlkem1024`.
     pub fn name(self) -> &'static str {
@@ -88,7 +91,7 @@ impl Suite {
     }
 
     pub fn from_name(name: &str) -> Option<Suite> {
-        Suite::ALL.into_iter().find(|s| s.name() == name)
+        Suite::ALL.iter().copied().find(|s| s.name() == name)
     }
 
     /// Ciphertext length minus plaintext length.
@@ -108,7 +111,8 @@ impl Suite {
     fn of(bytes: &[u8], id: fn(&Params) -> u8) -> Result<Suite, Error> {
         let got = *bytes.get(format::HEADER_LEN - 1).ok_or(Error)?;
         Suite::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .find(|s| id(s.params()) == got)
             .ok_or(Error)
     }
@@ -360,7 +364,7 @@ mod tests {
 
     #[test]
     fn roundtrip_and_tamper() {
-        for suite in Suite::ALL {
+        for &suite in Suite::ALL {
             let (pk, sk) = generate_keypair_with(suite).unwrap();
             let ct = seal(&pk, b"hello", b"ctx").unwrap();
             assert_eq!(ct.len(), 5 + suite.overhead());
@@ -388,7 +392,7 @@ mod tests {
 
     #[test]
     fn keys_serialize() {
-        for suite in Suite::ALL {
+        for &suite in Suite::ALL {
             let (pk, sk) = generate_keypair_with(suite).unwrap();
             let pk2 = PublicKey::from_bytes(&pk.to_bytes()).unwrap();
             let sk2 = SecretKey::from_bytes(&sk.to_bytes()).unwrap();

@@ -23,8 +23,10 @@ const ED_PK_LEN: usize = 32;
 const ED_SIG_LEN: usize = 64;
 const SEED_LEN: usize = 32;
 
-/// Algorithm suite of a key pair.
+/// Algorithm suite of a key pair. More suites will be added (standard
+/// formats once their RFCs are published), so match with a wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Suite {
     /// ML-DSA-65 + Ed25519 composite. The default.
     MlDsa65Ed25519,
@@ -70,7 +72,8 @@ const CNSA: Params = Params {
 };
 
 impl Suite {
-    pub const ALL: [Suite; 2] = [Suite::MlDsa65Ed25519, Suite::MlDsa87];
+    /// Every suite, in a fixed order: new suites are appended, never inserted.
+    pub const ALL: &'static [Suite] = &[Suite::MlDsa65Ed25519, Suite::MlDsa87];
 
     /// Stable name, as used by the bindings: `mldsa65-ed25519`, `mldsa87`.
     pub fn name(self) -> &'static str {
@@ -81,7 +84,7 @@ impl Suite {
     }
 
     pub fn from_name(name: &str) -> Option<Suite> {
-        Suite::ALL.into_iter().find(|s| s.name() == name)
+        Suite::ALL.iter().copied().find(|s| s.name() == name)
     }
 
     /// Signature length, header included.
@@ -100,7 +103,8 @@ impl Suite {
     fn of(bytes: &[u8], id: fn(&Params) -> u8) -> Result<Suite, Error> {
         let got = *bytes.get(format::HEADER_LEN - 1).ok_or(Error)?;
         Suite::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .find(|s| id(s.params()) == got)
             .ok_or(Error)
     }
@@ -263,7 +267,7 @@ mod tests {
 
     #[test]
     fn sign_verify_tamper() {
-        for suite in Suite::ALL {
+        for &suite in Suite::ALL {
             let (vk, sk) = generate_keypair_with(suite).unwrap();
             let s = sign(&sk, b"msg").unwrap();
             assert_eq!(s.len(), suite.signature_len());
@@ -302,7 +306,7 @@ mod tests {
 
     #[test]
     fn keys_serialize() {
-        for suite in Suite::ALL {
+        for &suite in Suite::ALL {
             let (vk, sk) = generate_keypair_with(suite).unwrap();
             let sk2 = SigningKey::from_bytes(&sk.to_bytes()).unwrap();
             let vk2 = VerifyingKey::from_bytes(&vk.to_bytes()).unwrap();

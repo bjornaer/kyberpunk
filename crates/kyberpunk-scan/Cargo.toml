@@ -1,6 +1,9 @@
 [package]
 name = "kyberpunk-scan"
 version = "0.2.0"
+# The frozen surface is the CLI, JSON/SARIF output, rule IDs and exit codes,
+# not this crate's Rust API.
+publish = false
 edition = "2024"
 license = "Apache-2.0"
 homepage = "https://bjornaer.github.io/kyberpunk/"

@@ -12,7 +12,7 @@ readme = "README.md"
 description = "Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA)."
 
 [dependencies]
-aws-lc-rs = "=1.19.0"
+aws-lc-rs = "1.19"
 zeroize = "1.9.2"
 
 [dev-dependencies]
