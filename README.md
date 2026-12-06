@@ -114,7 +114,7 @@ Both pairs run in CI from [`examples/python`](examples/python). More recipes: [`
 | Judge | P1/P2/P3 priority, rule IDs, `explain`, policy deadlines (NIST IR 8547, OMB M-26-15, BSI, CNSA 2.0, custom YAML), CNSA 2.0 parameter-set check, risk scores by data lifetime and exposure, size-impact warnings, organisation status report | CNSA 2.0 check for TLS configurations |
 | Library | Rust (crates.io), Python (PyPI), Node.js (npm), Go, Java (JCA) and C: hybrid `seal`/`open`, `sign`/`verify` on AWS-LC, plus ML-KEM-1024 and ML-DSA-87 suites for CNSA 2.0; `kyberpunk fix` for TLS group lists | Rewrites of encryption and signature code; standard-compatible formats (X-Wing, LAMPS composite) |
 | CI | GitHub Action (uses the signed release binary when pinned to a release) and GitLab template with SARIF and baseline | Marketplace listing |
-| Assurance | NIST known-answer tests, OpenSSL interop, fuzzing in CI | External audit, OSS-Fuzz, timing-leak checks, FIPS mode |
+| Assurance | NIST known-answer tests, OpenSSL interop, fuzzing on every PR and 1 hour daily (ClusterFuzzLite), timing-leak check in CI | External audit, OSS-Fuzz, FIPS mode |
 
 Milestones and exit criteria: [`docs/SPEC.md`](docs/SPEC.md). Nothing here is audited or production-ready yet.
 

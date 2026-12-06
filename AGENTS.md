@@ -13,7 +13,7 @@ Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastruct
 - `crates/kyberpunk-node` + `bindings/node`: Node.js binding (napi-rs); `npm test` in `bindings/node`.
 - `crates/kyberpunk-jni` + `bindings/java`: JCA provider over JNI; `bindings/java/build.sh` builds and tests it.
 - `corpus/`: 40 pinned repos with hand-labelled truth; `corpus/run.py` measures recall and precision.
-- `fuzz/`: cargo-fuzz targets (nightly). `examples/`: runnable before/after code, run in CI.
+- `fuzz/`: cargo-fuzz targets (nightly), also built by `.clusterfuzzlite/` for the daily `fuzz-batch` workflow. `examples/`: runnable before/after code, run in CI.
 - `mcp/`, `skills/`: MCP server and Agent Skill. `docs/`: GitHub Pages site.
 
 ## Build and test
@@ -27,6 +27,7 @@ python3 corpus/codemods/run.py             # kyberpunk fix on pinned Go repos; r
 scripts/build-llms-txt                     # regenerates docs/llms*.txt and skill references
 (cd python && maturin develop) && python -m unittest discover -s python/tests
 KYBERPUNK_BIN=target/debug/kyberpunk python3 -m unittest mcp/test_kyberpunk_mcp.py
+cargo test --release -p kyberpunk --test timing -- --ignored --nocapture --test-threads=1   # timing-leak check
 ```
 
 CI runs all of these on every PR (`.github/workflows/ci.yml`); `main` is protected and needs a PR with green checks.

@@ -1,0 +1,9 @@
+# Build context for .clusterfuzzlite/Dockerfile: sources only.
+target/
+fuzz/target/
+fuzz/corpus/
+fuzz/artifacts/
+**/node_modules/
+corpus/repos/
+bindings/java/build/
+.venv/
