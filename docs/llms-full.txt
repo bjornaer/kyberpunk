@@ -10,7 +10,7 @@ Source: https://raw.githubusercontent.com/bjornaer/kyberpunk/main/README.md
 
 Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
 
-**Status: pre-audit.** Use the scanner freely. Treat the library as pre-production until the external audit planned before v1.0 is complete. Kyberpunk does not implement cryptographic primitives: they come from [AWS-LC](https://github.com/aws/aws-lc) through [aws-lc-rs](https://github.com/aws/aws-lc-rs). Other backends are planned.
+**Status: pre-audit.** Use the scanner freely. Treat the library as pre-production until the external audit planned before v1.0 is complete. Kyberpunk does not implement cryptographic primitives: they come from [AWS-LC](https://github.com/aws/aws-lc) through [aws-lc-rs](https://github.com/aws/aws-lc-rs).
 
 ## Quickstart
 
@@ -1451,7 +1451,7 @@ The scanner's findings flow through the policy engine into reports; codemods fro
 
 These apply from the MVP onward; a milestone does not close while any is unmet for the code it ships.
 
-- **No home-made primitives.** ML-KEM, ML-DSA, SLH-DSA, X25519 and Ed25519 come from a vetted backend: AWS-LC (via `aws-lc-rs`), OpenSSL 3.5+, or mlkem-native / mldsa-native. Our code is composition, encoding and API only.
+- **No home-made primitives.** ML-KEM, ML-DSA, SLH-DSA, X25519 and Ed25519 come from a vetted backend: AWS-LC via `aws-lc-rs`. One backend only (decided 7 Dec 2026): a second one would double the audit and test surface without a user asking for it. Our code is composition, encoding and API only.
 - **Hybrid by default.** Key establishment = X25519 + ML-KEM-768, combined through a KDF so that breaking one component is not enough. Signatures = Ed25519 + ML-DSA-65 composite. A PQ-only mode exists but is opt-in.
 - **Misuse resistance.** No raw RSA-style "encrypt with public key" call. Keys are typed (a KEM key cannot be used to sign). Nonces, randomness and KDF labels are never user-supplied.
 - **Crypto-agility.** Every ciphertext, signature and key carries an algorithm identifier and format version, so a later swap (for example to FN-DSA or HQC) is a configuration change, not a data migration.
@@ -1506,7 +1506,7 @@ Each milestone widens one axis: reach, judgement, trust, then infrastructure. Or
 | --- | --- | --- | --- |
 | 2. Reach | More languages, CI | Scanner for Java, JavaScript/TypeScript, C/C++, Rust; bindings for Go, Java (JCA provider), Node; SARIF output; GitHub Action and GitLab template that fail a build on new RSA/ECC; discoverability for people and AI agents (README, problem-phrase recipes, Agent Skill, MCP server, `--json`, stable exit codes, `explain`, llms.txt, repo metadata; see `docs/tasks/discoverability.md`) | Scanner precision and recall measured per language on a public corpus; JCA provider usable through standard `Cipher` / `Signature` names; 5 external projects running it in CI |
 | 3. Judge | Policy and prioritisation | Policy profiles (NIST IR 8547, CNSA 2.0, BSI, custom YAML); risk scoring by data lifetime and exposure (harvest-now-decrypt-later first); codemods that rewrite common patterns to the library; size-impact warnings (keys, signatures, certificate chains, MTU) | Every finding carries a deadline and a fix; codemods proven on the corpus without breaking tests; a security lead can export a status report for one org |
-| 4. Trust | Assurance | External audit of library and scanner; continuous fuzzing (ClusterFuzzLite daily since 6 Dec 2026; OSS-Fuzz once the project qualifies, same build files); timing-leak checks in CI (dudect-style, `tests/timing.rs`); optional OpenSSL 3.5 and mlkem-native backends; FIPS mode that only calls a FIPS 140-3 validated backend (done 6 Dec 2026 for Rust and the C ABI: [fips](fips.md)); v1.0 API freeze ([review](tasks/v1-formats-and-api.md)). Byte-compatible X-Wing, HPKE-PQ and LAMPS composite formats come after their RFCs, as new suites next to v1 (decided 6 Dec 2026: none is an RFC yet) | Audit findings fixed and report published; no known critical issues; semver 1.0 released |
+| 4. Trust | Assurance | External audit of library and scanner; continuous fuzzing (ClusterFuzzLite daily since 6 Dec 2026; OSS-Fuzz once the project qualifies, same build files); timing-leak checks in CI (dudect-style, `tests/timing.rs`); FIPS mode that only calls a FIPS 140-3 validated backend (done 6 Dec 2026 for Rust and the C ABI: [fips](fips.md)); v1.0 API freeze ([review](tasks/v1-formats-and-api.md)). Byte-compatible X-Wing, HPKE-PQ and LAMPS composite formats come after their RFCs, as new suites next to v1 (decided 6 Dec 2026: none is an RFC yet) | Audit findings fixed and report published; no known critical issues; semver 1.0 released |
 | 5. Infrastructure | Beyond application code | Checks and fixes for OpenSSL, nginx, HAProxy, OpenSSH, Kubernetes ingress and cert-manager; cloud KMS and HSM (PKCS#11) inventory; hybrid / composite X.509 tooling for private CAs; passive network scan from packet captures; progress dashboard | One reference org migrated end to end, with before/after CBOM showing the reduction |
 
 ## Long-term roadmap
