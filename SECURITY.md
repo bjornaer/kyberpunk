@@ -2,6 +2,7 @@
 
 Kyberpunk is **pre-audit**. Do not rely on the library to protect production data
 until the external audit planned before v1.0 is complete and published.
+What that audit covers: [docs/audit-scope.md](docs/audit-scope.md).
 
 ## Reporting a vulnerability
 
