@@ -2,7 +2,7 @@
 
 Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).
 
-**Status: pre-audit.** Use the scanner freely. Treat the library as pre-production until the external audit planned before v1.0 is complete. Kyberpunk does not implement cryptographic primitives: they come from [AWS-LC](https://github.com/aws/aws-lc) through [aws-lc-rs](https://github.com/aws/aws-lc-rs). Other backends are planned.
+**Status: pre-audit.** Use the scanner freely. Treat the library as pre-production until the external audit planned before v1.0 is complete. Kyberpunk does not implement cryptographic primitives: they come from [AWS-LC](https://github.com/aws/aws-lc) through [aws-lc-rs](https://github.com/aws/aws-lc-rs).
 
 ## Quickstart
 
