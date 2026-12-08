@@ -2,6 +2,13 @@
 
 All notable changes. Versions follow [semver](https://semver.org); before 1.0, minor versions may break the API. Wire formats are versioned separately ([FORMAT.md](docs/FORMAT.md)) and never change meaning.
 
+## Unreleased
+
+### Scanner
+
+- Rust: MLS ciphersuites with a classical key exchange (`Ciphersuite::MLS_128_DHKEMX25519_...` and other DHKEM suites, as named by OpenMLS) are KP001 findings: every message key depends on that key exchange. Hybrid and X-Wing suites are not flagged.
+- Rust: rustls's `ring` crypto provider (`rustls::crypto::ring::...`) is a KP003 finding, since it offers no ML-KEM key exchange; the fix is the aws-lc-rs provider.
+
 ## 0.3.0 (2026-12-07)
 
 ### Library

@@ -39,8 +39,8 @@ pub const RULES: &[Rule] = &[
         id: "KP003",
         name: "tls-config-without-hybrid",
         title: "TLS configuration disables hybrid post-quantum key exchange",
-        why: "An explicit curve list without X25519MLKEM768 turns off the hybrid key exchange modern TLS stacks negotiate by default, so recorded traffic can be decrypted later.",
-        fix: "Put X25519MLKEM768 first in the curve list, or remove the list to keep the default. Recipe: migration guide, section 3.",
+        why: "An explicit curve list (or a TLS provider) without X25519MLKEM768 turns off the hybrid key exchange modern TLS stacks negotiate by default, so recorded traffic can be decrypted later.",
+        fix: "Put X25519MLKEM768 first in the curve list, or remove the list to keep the default. With rustls, use the aws-lc-rs provider: the ring provider has no ML-KEM. Recipe: migration guide, section 3.",
     },
     Rule {
         id: "KP004",

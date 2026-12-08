@@ -1,6 +1,6 @@
 //! Rust: resolve `use` paths, then classify the full path of every call and
 //! every constant (ALL_CAPS) path by crate: RustCrypto, ring / aws-lc-rs,
-//! openssl, sodiumoxide. Type positions are not uses; a `use` of a vulnerable
+//! openssl, sodiumoxide, rustls's ring provider, MLS ciphersuites. Type positions are not uses; a `use` of a vulnerable
 //! item that the file never calls is reported at the `use` line.
 
 use std::path::Path;
@@ -25,6 +25,19 @@ fn classify(path: &str) -> Option<(&'static str, &'static str)> {
         l.contains("oaep") || l.contains("encrypt") || l.contains("decrypt")
     });
     let rsa = Some(("RSA", if encrypt { "encrypt" } else { "call" }));
+    // MLS ciphersuite constants (RFC 9420 names, as in OpenMLS): the DHKEM
+    // part is the key exchange every message key depends on.
+    let last = segs.last().copied().unwrap_or("");
+    if last.starts_with("MLS_") && last.contains("_DHKEM") {
+        let alg = if last.contains("DHKEMX25519") {
+            "X25519"
+        } else if last.contains("DHKEMX448") {
+            "X448"
+        } else {
+            "ECDH"
+        };
+        return Some((alg, "key exchange"));
+    }
     match segs[0] {
         "rsa" => rsa,
         "p256" | "p384" | "p521" | "p224" | "k256" | "sm2" | "bign256" => {
@@ -49,6 +62,10 @@ fn classify(path: &str) -> Option<(&'static str, &'static str)> {
         "x25519_dalek" => Some(("X25519", "key exchange")),
         "curve25519_dalek" => Some(("Curve25519", "call")),
         "dsa" => Some(("DSA", "sign")),
+        // rustls's ring provider has no ML-KEM: only X25519, P-256, P-384.
+        "rustls" | "tokio_rustls" if segs.contains(&"ring") => {
+            Some(("TLS ECDHE (no X25519MLKEM768)", "call"))
+        }
         "ring" | "aws_lc_rs" | "ssh_key" => ring_like(&segs, rsa),
         // A project's own re-export of ring / aws-lc-rs (rcgen's `ring_like`).
         "crate" | "self" | "super"
@@ -312,11 +329,7 @@ impl Scan<'_> {
                 for (p, call, at) in token_paths(&t) {
                     // Same rule as outside macros: calls and ALL_CAPS constants only.
                     let last = p.rsplit("::").next().unwrap_or("");
-                    let constant = last.len() > 1
-                        && last
-                            .chars()
-                            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
-                    if !call && !constant {
+                    if !call && !is_constant(last) {
                         continue;
                     }
                     let full = self.resolve(&p);
@@ -385,11 +398,7 @@ impl Scan<'_> {
             "scoped_identifier" | "identifier" if !is_call_function(n) => {
                 let t = self.text(n);
                 let last = t.rsplit("::").next().unwrap_or(&t);
-                if last.len() > 1
-                    && last
-                        .chars()
-                        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
-                {
+                if is_constant(last) {
                     let full = self.resolve(&t);
                     if full.contains("::")
                         && let Some((alg, verb)) = classify(&full)
@@ -446,6 +455,15 @@ fn token_paths(t: &str) -> Vec<(String, bool, usize)> {
         i += 1;
     }
     out
+}
+
+/// ALL_CAPS constant, or an MLS ciphersuite (`MLS_128_..._Ed25519` is mixed case).
+fn is_constant(last: &str) -> bool {
+    last.starts_with("MLS_")
+        || (last.len() > 1
+            && last
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'))
 }
 
 fn is_call_function(n: Node) -> bool {
