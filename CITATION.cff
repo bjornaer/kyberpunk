@@ -9,7 +9,7 @@ authors:
 repository-code: "https://github.com/bjornaer/kyberpunk"
 url: "https://bjornaer.github.io/kyberpunk/"
 license: Apache-2.0
-version: 0.3.0
+version: 0.3.1
 keywords:
   - post-quantum
   - pqc

@@ -1,13 +1,13 @@
 [package]
 name = "kyberpunk-ffi"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
 description = "C ABI for the kyberpunk library (pre-audit)."
 
 [dependencies]
-kyberpunk = { version = "0.3.0", path = "../kyberpunk" }
+kyberpunk = { version = "0.3.1", path = "../kyberpunk" }
 zeroize = "1.9.2"
 
 [lib]

@@ -7,7 +7,7 @@ but never removed or changed in meaning. Breaking changes get `kyberpunk.scan/2`
 ```json
 {
   "schema": "kyberpunk.scan/1",
-  "tool": {"name": "kyberpunk", "version": "0.3.0"},
+  "tool": {"name": "kyberpunk", "version": "0.3.1"},
   "policy": {"name": "NIST IR 8547", "source": "NIST IR 8547 (final, October 2026), Tables 2 and 4, ..."},
   "summary": {"total": 7, "vulnerable": 7, "p1": 3, "p2": 3, "p3": 1},
   "findings": [

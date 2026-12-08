@@ -14,7 +14,7 @@ import sys
 import tempfile
 
 PROTOCOL_VERSION = "2025-06-18"
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 BIN = os.environ.get("KYBERPUNK_BIN", "kyberpunk")
 
 # What to do per rule, for suggest_fix. Mirrors docs/recipes.
