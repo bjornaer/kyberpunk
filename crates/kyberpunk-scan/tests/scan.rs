@@ -300,6 +300,10 @@ fn rust() {
         "crypto.rs:15 EC",
         "crypto.rs:16 TLS ECDHE (no X25519MLKEM768)",
         "types_only.rs:1 Ed25519",
+        "mls_tls.rs:4 X25519",
+        "mls_tls.rs:5 ECDH",
+        "mls_tls.rs:8 TLS ECDHE (no X25519MLKEM768)",
+        "mls_tls.rs:14 TLS ECDHE (no X25519MLKEM768)",
     ];
     want.sort();
     assert_eq!(got, want);
