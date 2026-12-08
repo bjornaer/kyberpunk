@@ -1,6 +1,6 @@
 {
   "name": "kyberpunk",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Kyberpunk finds RSA and elliptic-curve cryptography in your code and infrastructure and replaces it with hybrid post-quantum crypto (ML-KEM, ML-DSA).",
   "license": "Apache-2.0",
   "repository": {

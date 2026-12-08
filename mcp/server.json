@@ -3,7 +3,7 @@
   "name": "io.github.bjornaer/kyberpunk",
   "title": "Kyberpunk",
   "description": "Finds RSA and elliptic-curve crypto in code and replaces it with hybrid post-quantum ML-KEM, ML-DSA.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "repository": {
     "url": "https://github.com/bjornaer/kyberpunk",
     "source": "github",
@@ -14,7 +14,7 @@
     {
       "registryType": "pypi",
       "identifier": "kyberpunk-mcp",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
